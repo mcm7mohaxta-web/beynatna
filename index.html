@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>BEYNATNA — بيناتنا | Two Hearts. One Journey.</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   :root {
     --soft-pink: #F8BBD0;
@@ -83,6 +84,7 @@
     box-shadow: 0 6px 20px rgba(106, 27, 77, 0.1);
     margin-bottom: 14px;
     border: 1px solid rgba(248, 187, 208, 0.7);
+    flex-wrap: wrap;
   }
 
   body.intimacy-theme .top-bar {
@@ -128,6 +130,41 @@
 
   .stat-chip:active {
     transform: scale(0.95);
+  }
+
+  .sync-chip {
+    background: linear-gradient(135deg, #E0F7FA, #E1BEE7);
+    color: #006064;
+    border-color: rgba(0, 151, 167, 0.3);
+  }
+
+  .sync-chip.connected {
+    background: linear-gradient(135deg, #C8E6C9, #B2EBF2);
+    color: #1B5E20;
+    border-color: #4CAF50;
+  }
+
+  .sync-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #9E9E9E;
+    display: inline-block;
+  }
+
+  .sync-chip.connected .sync-dot {
+    background: #2E7D32;
+    box-shadow: 0 0 8px #4CAF50;
+  }
+
+  .sync-chip.waiting .sync-dot {
+    background: #FF9800;
+    animation: blinkDot 1.2s infinite;
+  }
+
+  @keyframes blinkDot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
   }
 
   .icon-btn {
@@ -271,6 +308,11 @@
 
   .btn-morpho {
     background: linear-gradient(135deg, #0077B6, #00B4D8);
+    color: #fff;
+  }
+
+  .btn-green {
+    background: linear-gradient(135deg, #2E7D32, #00897B);
     color: #fff;
   }
 
@@ -426,7 +468,6 @@
     margin-bottom: 6px;
   }
 
-  /* Character Studio Interactive Controls */
   .studio-tabs {
     display: flex;
     gap: 8px;
@@ -524,7 +565,7 @@
     margin: 10px 0;
   }
 
-  input[type="text"], input[type="date"], input[type="password"], textarea, select {
+  input[type="text"], input[type="date"], input[type="password"], input[type="url"], textarea, select {
     width: 100%;
     padding: 12px 14px;
     border-radius: 14px;
@@ -674,6 +715,8 @@
     opacity: 0;
     pointer-events: none;
     transition: all 0.3s ease;
+    text-align: center;
+    max-width: 90vw;
   }
 
   #toast.show {
@@ -702,6 +745,15 @@
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
+
+  .sync-status-card {
+    background: linear-gradient(135deg, #E0F7FA, #F3E5F5);
+    border: 2px solid #80DEEA;
+    border-radius: 18px;
+    padding: 14px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
 </style>
 </head>
 <body>
@@ -716,6 +768,9 @@
       <span>بيناتنا | BEYNATNA</span>
     </div>
     <div class="stats-row">
+      <div class="stat-chip sync-chip" id="topSyncChip" title="مزامنة الجهازين">
+        <span class="sync-dot"></span><span id="syncChipText">مزامنة</span>
+      </div>
       <div class="stat-chip" id="topDaysChip" title="أيام حبنا">
         <span>📅</span><span id="daysBadge">1</span> يوم
       </div>
@@ -790,7 +845,7 @@
   }
 
   // ==================== STATE ====================
-  const STORAGE_KEY = 'beynatna_v10_fixed_studio';
+  const STORAGE_KEY = 'beynatna_v11_two_device_sync';
   const defaultP1 = {
     name: 'الزوج',
     skin: '#F3C6A5',
@@ -813,6 +868,10 @@
 
   const defaultState = {
     started: false,
+    updatedAt: Date.now(),
+    syncRoomCode: '',
+    syncRole: 'p1', // 'p1' = الزوج, 'p2' = الزوجة
+    firebaseDbUrl: '', // optional cloud fallback URL
     stars: 15,
     morphoCount: 5,
     anniversaryDate: '2025-11-26',
@@ -880,9 +939,14 @@
     }
   }
 
-  function saveState() {
+  function saveState(skipBroadcast = false) {
+    state.updatedAt = Date.now();
     safeStorage.set(STORAGE_KEY, JSON.stringify(state));
     updateTopBadges();
+    if (!skipBroadcast) {
+      broadcastSyncState();
+      pushToFirebaseCloud();
+    }
   }
 
   function updateTopBadges() {
@@ -900,7 +964,403 @@
       if (isMusicActive) musicBtn.classList.add('playing');
       else musicBtn.classList.remove('playing');
     }
+    updateSyncStatusUI();
   }
+
+  // ==================== TWO-DEVICE LIVE SYNC ENGINE (P2P + CLOUD + LINK) ====================
+  let peerInstance = null;
+  let activeDataConn = null;
+  let syncStatus = 'offline'; // 'offline' | 'waiting' | 'connected'
+  let syncStatusDetail = 'غير متصل بجهاز الشريك';
+  let firebasePollTimer = null;
+
+  function sanitizeRoomCode(raw) {
+    return String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\u0621-\u064a_-]/g, '');
+  }
+
+  function getSyncablePayload() {
+    // Exclude device-local settings (musicPlaying, intimacyUnlocked, syncRole)
+    const copy = JSON.parse(JSON.stringify(state));
+    delete copy.musicPlaying;
+    delete copy.intimacyUnlocked;
+    delete copy.syncRole;
+    return copy;
+  }
+
+  function applyIncomingSyncedState(remoteData, sourceLabel = 'جهاز الشريك') {
+    if (!remoteData || typeof remoteData !== 'object') return;
+    const localRole = state.syncRole;
+    const localPinUnlocked = state.intimacyUnlocked;
+    const localRoom = state.syncRoomCode;
+    const localFb = state.firebaseDbUrl;
+
+    // Merge shared data cleanly
+    if (remoteData.p1) state.p1 = Object.assign({}, state.p1, remoteData.p1);
+    if (remoteData.p2) state.p2 = Object.assign({}, state.p2, remoteData.p2);
+    if (typeof remoteData.stars === 'number') state.stars = Math.max(state.stars || 0, remoteData.stars);
+    if (typeof remoteData.morphoCount === 'number') state.morphoCount = Math.max(state.morphoCount || 0, remoteData.morphoCount);
+    if (remoteData.anniversaryDate) state.anniversaryDate = remoteData.anniversaryDate;
+    if (Array.isArray(remoteData.memories)) state.memories = remoteData.memories;
+    if (remoteData.house) state.house = Object.assign({}, state.house, remoteData.house);
+    if (Array.isArray(remoteData.secretLetters)) state.secretLetters = remoteData.secretLetters;
+    if (Array.isArray(remoteData.gratitudeNotes)) state.gratitudeNotes = remoteData.gratitudeNotes;
+    if (Array.isArray(remoteData.customIntimacyCards)) state.customIntimacyCards = remoteData.customIntimacyCards;
+    if (Array.isArray(remoteData.customQuestions)) state.customQuestions = remoteData.customQuestions;
+    if (Array.isArray(remoteData.completedMissions)) state.completedMissions = remoteData.completedMissions;
+    if (typeof remoteData.intimacyEnabled === 'boolean') state.intimacyEnabled = remoteData.intimacyEnabled;
+    if (typeof remoteData.intimacyPin === 'string') state.intimacyPin = remoteData.intimacyPin;
+
+    state.syncRole = localRole;
+    state.intimacyUnlocked = localPinUnlocked;
+    if (localRoom) state.syncRoomCode = localRoom;
+    if (localFb) state.firebaseDbUrl = localFb;
+    state.started = true;
+
+    safeStorage.set(STORAGE_KEY, JSON.stringify(state));
+    updateTopBadges();
+    if (currentScreen !== 'setup' || !document.activeElement || document.activeElement.tagName !== 'INPUT') {
+      renderScreen();
+    }
+    showToast(`🔄 تمت المزامنة مع ${sourceLabel} بنجاح!`);
+  }
+
+  function updateSyncStatusUI() {
+    const chip = document.getElementById('topSyncChip');
+    const txt = document.getElementById('syncChipText');
+    if (chip && txt) {
+      chip.classList.remove('connected', 'waiting');
+      if (syncStatus === 'connected') {
+        chip.classList.add('connected');
+        txt.textContent = 'متصلان 💚';
+      } else if (syncStatus === 'waiting') {
+        chip.classList.add('waiting');
+        txt.textContent = 'بانتظار الشريك';
+      } else {
+        txt.textContent = 'مزامنة';
+      }
+    }
+    const detailEl = document.getElementById('syncLiveStatusLabel');
+    if (detailEl) detailEl.textContent = syncStatusDetail;
+  }
+
+  function setupPeerConnectionHandlers(conn) {
+    activeDataConn = conn;
+    conn.on('open', () => {
+      syncStatus = 'connected';
+      syncStatusDetail = 'متصلان الآن مباشرة بين الجهازين! 💚';
+      updateSyncStatusUI();
+      playSparkleChime();
+      showToast('💚 تم ربط جهازك بجهاز شريكك بنجاح!');
+      // Exchange latest state immediately
+      conn.send({
+        type: 'SYNC_STATE',
+        updatedAt: state.updatedAt || 0,
+        payload: getSyncablePayload()
+      });
+    });
+
+    conn.on('data', (msg) => {
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'SYNC_STATE') {
+        if ((msg.updatedAt || 0) >= (state.updatedAt || 0)) {
+          state.updatedAt = msg.updatedAt || Date.now();
+          applyIncomingSyncedState(msg.payload, 'جهاز شريكك');
+        } else {
+          // Local is newer, push local back
+          conn.send({
+            type: 'SYNC_STATE',
+            updatedAt: state.updatedAt,
+            payload: getSyncablePayload()
+          });
+        }
+      } else if (msg.type === 'LOVE_PULSE') {
+        playHeartbeatChime();
+        if (navigator.vibrate) navigator.vibrate([120, 70, 150]);
+        burstAmbientHearts(24);
+        showToast(`💓 وصلتك نبضة حب حية من ${msg.fromName || 'شريكك'}!`);
+      }
+    });
+
+    conn.on('close', () => {
+      activeDataConn = null;
+      syncStatus = 'waiting';
+      syncStatusDetail = 'انقطع الاتصال — بانتظار عودة شريكك...';
+      updateSyncStatusUI();
+    });
+
+    conn.on('error', () => {
+      activeDataConn = null;
+      syncStatus = 'waiting';
+      syncStatusDetail = 'بانتظار فتح التطبيق على جهاز الشريك...';
+      updateSyncStatusUI();
+    });
+  }
+
+  window.connectTwoDevices = function(customRoom, customRole) {
+    const code = sanitizeRoomCode(customRoom !== undefined ? customRoom : state.syncRoomCode);
+    const role = customRole || state.syncRole || 'p1';
+    if (!code || code.length < 3) {
+      showToast('اكتب كوداً مشتركاً من 3 أحرف أو أرقام على الأقل 🔑');
+      return;
+    }
+
+    state.syncRoomCode = code;
+    state.syncRole = role;
+    saveState(true);
+
+    if (typeof window.Peer === 'undefined') {
+      syncStatus = 'offline';
+      syncStatusDetail = 'مكتبة الاتصال المباشر غير محملة — استخدم رابط المزامنة السريع بالأسفل أو Firebase.';
+      updateSyncStatusUI();
+      showToast('تعذر الاتصال بالخادم المباشر، تأكد من الإنترنت');
+      return;
+    }
+
+    if (peerInstance) {
+      try { peerInstance.destroy(); } catch (e) {}
+      peerInstance = null;
+    }
+
+    const myPeerId = `beynatna-${code}-${role}`;
+    const partnerRole = role === 'p1' ? 'p2' : 'p1';
+    const partnerPeerId = `beynatna-${code}-${partnerRole}`;
+
+    syncStatus = 'waiting';
+    syncStatusDetail = `جاري البحث عن جهاز ${partnerRole === 'p1' ? state.p1.name : state.p2.name} في غرفة (${code})...`;
+    updateSyncStatusUI();
+
+    peerInstance = new window.Peer(myPeerId, { debug: 0 });
+
+    peerInstance.on('open', () => {
+      syncStatus = 'waiting';
+      syncStatusDetail = `غرفتك جاهزة (${code}) — بانتظار دخول شريكك بنفس الكود...`;
+      updateSyncStatusUI();
+
+      // Try connecting to partner if already online
+      const outgoing = peerInstance.connect(partnerPeerId, { reliable: true });
+      if (outgoing) setupPeerConnectionHandlers(outgoing);
+    });
+
+    peerInstance.on('connection', (incomingConn) => {
+      setupPeerConnectionHandlers(incomingConn);
+    });
+
+    peerInstance.on('error', (err) => {
+      if (err && err.type === 'unavailable-id') {
+        syncStatusDetail = 'هذا الدور مستخدم حالياً في تبويب آخر. جرّب اختيار الطرف الآخر (الزوج / الزوجة).';
+        showToast('هذا الدور مفتوح بالفعل، اختر الطرف الآخر');
+      } else {
+        syncStatusDetail = `بانتظار دخول شريكك إلى غرفة (${code})...`;
+      }
+      updateSyncStatusUI();
+    });
+  };
+
+  function broadcastSyncState() {
+    if (activeDataConn && activeDataConn.open) {
+      try {
+        activeDataConn.send({
+          type: 'SYNC_STATE',
+          updatedAt: state.updatedAt,
+          payload: getSyncablePayload()
+        });
+      } catch (e) {}
+    }
+  }
+
+  function broadcastLovePulseLive() {
+    if (activeDataConn && activeDataConn.open) {
+      try {
+        const myName = state.syncRole === 'p2' ? state.p2.name : state.p1.name;
+        activeDataConn.send({
+          type: 'LOVE_PULSE',
+          fromName: myName
+        });
+      } catch (e) {}
+    }
+  }
+
+  // ==================== OPTIONAL FIREBASE REALTIME DB SYNC ====================
+  function getFirebaseEndpoint() {
+    let base = (state.firebaseDbUrl || '').trim();
+    const room = sanitizeRoomCode(state.syncRoomCode || 'ourhome');
+    if (!base) return null;
+    if (!base.startsWith('http')) base = 'https://' + base;
+    base = base.replace(/\/+$/, '');
+    return `${base}/beynatna_rooms/${encodeURIComponent(room)}.json`;
+  }
+
+  function pushToFirebaseCloud() {
+    const url = getFirebaseEndpoint();
+    if (!url) return;
+    fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        updatedAt: state.updatedAt,
+        payload: getSyncablePayload()
+      })
+    }).catch(() => {});
+  }
+
+  window.pullFromFirebaseCloud = function(silent = false) {
+    const url = getFirebaseEndpoint();
+    if (!url) {
+      if (!silent) showToast('أدخل رابط Firebase أولاً لحفظ السحابة');
+      return;
+    }
+    fetch(url)
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.payload && (data.updatedAt || 0) > (state.updatedAt || 0)) {
+          state.updatedAt = data.updatedAt;
+          applyIncomingSyncedState(data.payload, 'السحابة المشتركة ☁️');
+        } else if (!silent) {
+          pushToFirebaseCloud();
+          showToast('☁️ بياناتكما محدثة بالكامل على السحابة!');
+        }
+      })
+      .catch(() => {
+        if (!silent) showToast('تعذر الوصول لرابط Firebase، تأكد من صلاحيات القراءة/الكتابة');
+      });
+  };
+
+  function startFirebaseAutoPoll() {
+    clearInterval(firebasePollTimer);
+    if (getFirebaseEndpoint()) {
+      pullFromFirebaseCloud(true);
+      firebasePollTimer = setInterval(() => pullFromFirebaseCloud(true), 8000);
+    }
+  }
+
+  // ==================== 1-TAP WHATSAPP / SHAREABLE SYNC LINK ====================
+  function encodeUnicodeBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    bytes.forEach(b => { bin += String.fromCharCode(b); });
+    return btoa(bin);
+  }
+
+  function decodeUnicodeBase64(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  window.copySyncMagicLink = function() {
+    const lightPayload = getSyncablePayload();
+    // Strip heavy base64 images from URL hash to keep URL clean & shareable
+    if (Array.isArray(lightPayload.memories)) {
+      lightPayload.memories = lightPayload.memories.map(m => Object.assign({}, m, { img: '' }));
+    }
+    const encoded = encodeUnicodeBase64(JSON.stringify(lightPayload));
+    const baseUrl = window.location.href.split('#')[0];
+    const fullUrl = `${baseUrl}#sync=${encoded}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(fullUrl).then(() => {
+        showToast('📋 تم نسخ رابط المزامنة! أرسله لزوجتك عبر واتساب 💌');
+      }).catch(() => {
+        prompt('انسخ هذا الرابط وأرسله لشريكك:', fullUrl);
+      });
+    } else {
+      prompt('انسخ هذا الرابط وأرسله لشريكك:', fullUrl);
+    }
+  };
+
+  function checkIncomingHashSync() {
+    try {
+      const h = window.location.hash || '';
+      if (h.startsWith('#sync=')) {
+        const b64 = h.slice(6);
+        const parsed = JSON.parse(decodeUnicodeBase64(b64));
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        applyIncomingSyncedState(parsed, 'رابط المزامنة 💌');
+      }
+    } catch (e) {}
+  }
+
+  // ==================== SYNC CENTER SCREEN ====================
+  function renderSyncCenter() {
+    const isP1 = state.syncRole !== 'p2';
+    const partnerLabel = isP1 ? state.p2.name : state.p1.name;
+    return `
+      <div class="card">
+        <h2 style="text-align:center;">🔄 مزامنة الجهازين (أنت وزوجتك)</h2>
+        <p style="text-align:center; font-size:0.86rem; color:var(--text-muted); margin-bottom:12px;">
+          اربط هاتفك بهاتف شريكك لتتحدث الشخصيات، الذكريات، النجوم، وبيت الأحلام تلقائياً!
+        </p>
+
+        <div class="sync-status-card">
+          <div style="font-size:1.8rem; margin-bottom:4px;">
+            ${syncStatus === 'connected' ? '💚🔗💚' : (syncStatus === 'waiting' ? '📡⏳' : '📱💞📱')}
+          </div>
+          <div id="syncLiveStatusLabel" style="font-weight:800; color:var(--burgundy); font-size:0.95rem;">
+            ${syncStatusDetail}
+          </div>
+          ${state.syncRoomCode ? `<div style="font-size:0.8rem; margin-top:4px;">كود الغرفة الحالي: <strong>${escapeHtml(state.syncRoomCode)}</strong></div>` : ''}
+        </div>
+
+        <h3>1️⃣ المزامنة الفورية المباشرة (بدون أي حساب)</h3>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">
+          افتحا نفس الرابط على الهاتفين، واكتبا <strong>نفس الكود السري</strong>، وليختر كل منكما دوره:
+        </p>
+
+        <label style="font-size:0.84rem; font-weight:700;">أنا أستخدم هذا الهاتف بصفتي:</label>
+        <div class="studio-tabs">
+          <button type="button" class="studio-tab ${isP1?'active':''}" onclick="state.syncRole='p1'; saveState(true); renderScreen();">🧔🏻‍♂️ ${escapeHtml(state.p1.name)} (الزوج)</button>
+          <button type="button" class="studio-tab ${!isP1?'active':''}" onclick="state.syncRole='p2'; saveState(true); renderScreen();">👩‍🦰 ${escapeHtml(state.p2.name)} (الزوجة)</button>
+        </div>
+
+        <label style="font-size:0.84rem; font-weight:700;">🔑 كود الغرفة المشترك بينكما (مثال: love2026):</label>
+        <input type="text" id="syncRoomInput" value="${escapeHtml(state.syncRoomCode)}" placeholder="اكتبا نفس الكود السري هنا...">
+
+        <button type="button" class="btn btn-green btn-block" onclick="connectTwoDevices(document.getElementById('syncRoomInput').value, state.syncRole)">
+          🔗 تفعيل المزامنة الفورية الآن
+        </button>
+      </div>
+
+      <div class="card">
+        <h3>2️⃣ إرسال تحديث فوري عبر واتساب (حتى لو كان الشريك غير متصل)</h3>
+        <p style="font-size:0.83rem; color:var(--text-muted); margin-bottom:10px;">
+          إذا عدّلت الشخصيات أو أضفت ذكرى ولم يكن هاتف ${escapeHtml(partnerLabel)} مفتوحاً الآن، انسخ رابط المزامنة وأرسله له في واتساب؛ بمجرد فتحه ستنتقل كل التعديلات لجهازه فوراً!
+        </p>
+        <button type="button" class="btn btn-morpho btn-block" onclick="copySyncMagicLink()">
+          📤 نسخ رابط المزامنة السريع لإرساله للشريك
+        </button>
+      </div>
+
+      <div class="card">
+        <h3>3️⃣ المزامنة السحابية الدائمة (اختياري — Firebase)</h3>
+        <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:8px;">
+          إذا أردتما حفظ التغييرات في السحابة تلقائياً حتى لو لم تفتحا التطبيق في نفس اللحظة، ألصقا رابط <strong>Firebase Realtime Database</strong> المجاني هنا:
+        </p>
+        <input type="url" id="fbUrlInput" value="${escapeHtml(state.firebaseDbUrl)}" placeholder="https://your-project-default-rtdb.firebaseio.com">
+        <div class="grid-2">
+          <button type="button" class="btn" onclick="saveFirebaseSettings()">☁️ حفظ ومزامنة السحابة</button>
+          <button type="button" class="btn btn-soft" onclick="pullFromFirebaseCloud(false)">🔄 تحديث الآن</button>
+        </div>
+      </div>
+    `;
+  }
+
+  window.saveFirebaseSettings = function() {
+    const val = (document.getElementById('fbUrlInput').value || '').trim();
+    state.firebaseDbUrl = val;
+    saveState(true);
+    if (val) {
+      pushToFirebaseCloud();
+      startFirebaseAutoPoll();
+      showToast('☁️ تم تفعيل المزامنة السحابية بنجاح!');
+    } else {
+      clearInterval(firebasePollTimer);
+      showToast('تم إيقاف رابط Firebase');
+    }
+  };
 
   // ==================== SMOOTH GLITCH-FREE ROMANTIC INSTRUMENTAL ENGINE (65 BPM) ====================
   let audioCtx = null;
@@ -1458,7 +1918,7 @@
     t.textContent = text;
     t.classList.add('show');
     clearTimeout(window._toastTimer);
-    window._toastTimer = setTimeout(() => t.classList.remove('show'), 2700);
+    window._toastTimer = setTimeout(() => t.classList.remove('show'), 2900);
   }
   window.showToast = showToast;
 
@@ -1468,6 +1928,7 @@
     burstAmbientHearts(18);
     state.stars = (state.stars || 0) + 1;
     saveState();
+    broadcastLovePulseLive();
     const msgs = [
       '💓 نبضة حب دافئة وصلت من القلب للقلب!',
       '🌹 رسالة صامتة: أحبك أكثر مما تتخيل!',
@@ -1477,7 +1938,7 @@
     showToast(msgs[Math.floor(Math.random() * msgs.length)]);
   };
 
-  // ==================== CHARACTER STUDIO (FULLY FIXED EVENT DELEGATION & WIFE CUSTOMIZATION) ====================
+  // ==================== CHARACTER STUDIO ====================
   const HAIR_STYLES = [
     { id: 'husband_wavy', label: 'تسريحة الزوج المموجة 🧔🏻‍♂️' },
     { id: 'wife_sidebraid', label: 'ضفيرة الزوجة الجانبية 👩‍🦰' },
@@ -1504,7 +1965,6 @@
     const uid = 'av_' + Math.random().toString(36).slice(2, 7);
     const hs = player.hairStyle;
 
-    // Eyes
     let eyes = `<circle cx="40" cy="46" r="3" fill="#2D1B2E"/><circle cx="60" cy="46" r="3" fill="#2D1B2E"/>`;
     if (player.mood === 'love') {
       eyes = `<text x="33" y="50" font-size="11">❤️</text><text x="53" y="50" font-size="11">❤️</text>`;
@@ -1516,7 +1976,6 @@
       eyes = `<circle cx="40" cy="47" r="2.7" fill="#2D1B2E"/><circle cx="60" cy="47" r="2.7" fill="#2D1B2E"/>`;
     }
 
-    // Mouth
     let mouth = `<path d="M42 58 Q50 66 58 58" stroke="#AD1457" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
     if (player.mood === 'shy') {
       mouth = `<path d="M46 60 Q50 63 54 60" stroke="#AD1457" stroke-width="2.3" fill="none" stroke-linecap="round"/>`;
@@ -1526,7 +1985,6 @@
       mouth = `<path d="M41 57 Q50 69 59 57 Z" fill="#E91E63"/>`;
     }
 
-    // Back Hair Layer
     let backHair = '';
     if (hs === 'wife_sidebraid') {
       backHair = `
@@ -1556,7 +2014,6 @@
       backHair = `<path d="M21 44 C19 79 27 93 50 93 C73 93 81 79 79 44 C79 21 66 13 50 13 C34 13 21 21 21 44 Z" fill="${player.hair}"/>`;
     }
 
-    // Front Hair Layer
     let frontHair = `<path d="M27 42 C27 21 38 15 50 15 C62 15 73 21 73 42 C68 30 56 27 50 29 C42 27 32 30 27 42 Z" fill="${player.hair}"/>`;
     if (hs === 'husband_wavy') {
       frontHair = `
@@ -1584,7 +2041,6 @@
       }
     }
 
-    // Accessories
     let acc = '';
     if (player.accessory === 'glasses_beard') {
       acc = `
@@ -1632,7 +2088,6 @@
           أنت تعدّل الآن شخصية: <strong style="color:var(--burgundy);">${escapeHtml(active.name)} (${isP1 ? 'الزوج' : 'الزوجة'})</strong>
         </p>
 
-        <!-- Live Interactive Couple Preview Stage -->
         <div class="couple-stage" style="margin-top:8px;">
           <div class="avatar-box ${isP1 ? 'selected-actor' : ''}" id="studioAv1" data-select-actor="p1">
             ${renderAvatarSVG(state.p1, 92)}
@@ -1654,7 +2109,6 @@
           <button type="button" class="btn-soft" id="restorePhotoLookBtn" style="padding:7px 15px; border-radius:14px; font-size:0.83rem; font-weight:700; cursor:pointer;">✨ استعادة إطلالتنا المطابقة للصورة</button>
         </div>
 
-        <!-- Tabs -->
         <div class="studio-tabs">
           <button type="button" class="studio-tab ${isP1?'active':''}" data-select-actor="p1">🧔🏻‍♂️ تخصيص ${escapeHtml(state.p1.name)}</button>
           <button type="button" class="studio-tab ${!isP1?'active':''}" data-select-actor="p2">👩‍🦰 تخصيص ${escapeHtml(state.p2.name)}</button>
@@ -1900,6 +2354,7 @@
   const SCREEN_TITLES = {
     welcome: 'البداية',
     setup: 'استوديو الشخصيات',
+    syncCenter: 'مزامنة الجهازين 🔄',
     map: 'عالم بيناتنا',
     playWorld: 'مغامرة الأسئلة والتحديات',
     morphoGarden: 'حديقة فراشات مورفو 🦋',
@@ -1973,6 +2428,7 @@
     switch (currentScreen) {
       case 'welcome': container.innerHTML = renderWelcome(); break;
       case 'setup': container.innerHTML = renderSetup(); bindSetupEvents(); break;
+      case 'syncCenter': container.innerHTML = renderSyncCenter(); break;
       case 'map': container.innerHTML = renderMap(); break;
       case 'playWorld': container.innerHTML = renderPlayWorld(); break;
       case 'morphoGarden': container.innerHTML = renderMorphoGarden(); initMorphoGarden(); break;
@@ -2008,6 +2464,7 @@
         <div style="display:flex; flex-direction:column; gap:10px; max-width:340px; margin:0 auto;">
           <button type="button" class="btn btn-block" onclick="startJourneyNow()">✨ ابدأ رحلتنا معاً</button>
           <button type="button" class="btn btn-soft btn-block" onclick="openStudioFor('p1')">🎨 استوديو تخصيص الشخصيات</button>
+          <button type="button" class="btn btn-morpho btn-block" onclick="navigate('syncCenter')">🔄 ربط ومزامنة جهازي وجهاز زوجتي</button>
         </div>
       </div>
     `;
@@ -2045,6 +2502,11 @@
       </div>
 
       <div class="quick-tools">
+        <div class="tool-tile" onclick="navigate('syncCenter')" style="background:linear-gradient(135deg,#E0F7FA,#F3E5F5); border-color:#80DEEA;">
+          <span class="emoji">🔄</span>
+          <div class="title">مزامنة الجهازين</div>
+          <div class="sub">${syncStatus === 'connected' ? 'متصلان الآن 💚' : 'اربط هاتفك بهاتف شريكك'}</div>
+        </div>
         <div class="tool-tile" onclick="navigate('morphoGarden')">
           <span class="emoji">🦋</span>
           <div class="title">حديقة فراشات مورفو</div>
@@ -2054,11 +2516,6 @@
           <span class="emoji">🎮</span>
           <div class="title">ألعاب رومانسية</div>
           <div class="sub">عجلة الحظ، حقيقة/جرأة، رسم</div>
-        </div>
-        <div class="tool-tile" onclick="navigate('dateGen')">
-          <span class="emoji">🕯️</span>
-          <div class="title">موعد مفاجئ</div>
-          <div class="sub">اقتراح سهرة رومانسية جاهزة</div>
         </div>
         <div class="tool-tile" onclick="navigate('gratitude')">
           <span class="emoji">🫙</span>
@@ -2111,7 +2568,7 @@
 
       <div class="grid-2">
         <button type="button" class="btn btn-soft" onclick="navigate('letters')">💌 رسائل سرية مؤجلة</button>
-        <button type="button" class="btn btn-soft" onclick="navigate('loveCounter')">📅 عداد أيام حبنا</button>
+        <button type="button" class="btn btn-soft" onclick="navigate('dateGen')">🕯️ موعد رومانسي مفاجئ</button>
       </div>
     `;
   }
@@ -2995,6 +3452,9 @@
     return `
       <div class="card">
         <h2>⚙️ الإعدادات والخصوصية والأمان</h2>
+        <div style="margin-bottom:14px;">
+          <button type="button" class="btn btn-morpho btn-block" onclick="navigate('syncCenter')">🔄 فتح مركز مزامنة الجهازين</button>
+        </div>
         <div style="margin-bottom:12px;">
           <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
             <input type="checkbox" ${isMusicActive?'checked':''} onchange="toggleRomanticMusic()"> تشغيل الموسيقى الرومانسية الهادئة (65 BPM)
@@ -3002,7 +3462,7 @@
         </div>
         <div style="margin-bottom:12px;">
           <label style="display:flex; align-items:center; gap:8px; font-weight:700; cursor:pointer;">
-            <input type="checkbox" ${state.motionEnabled?'checked':''} onchange="state.motionEnabled=this.checked; saveState();"> تفعيل حركة القلوب والبتلات الخلفية
+            <input type="checkbox" ${state.motionEnabled?'checked':''} onchange="state.motionEnabled=this.checked; saveState(true);"> تفعيل حركة القلوب والبتلات الخلفية
           </label>
         </div>
         <div style="margin-bottom:12px;">
@@ -3035,7 +3495,7 @@
     if (confirm('هل أنت متأكد من مسح جميع البيانات والذكريات والبدء من جديد؟')) {
       safeStorage.remove(STORAGE_KEY);
       state = JSON.parse(JSON.stringify(defaultState));
-      saveState();
+      saveState(true);
       goHome();
       showToast('تم مسح جميع البيانات بنجاح');
     }
@@ -3051,6 +3511,7 @@
 
   // ==================== WIRE STATIC TOP & FLOATING BUTTONS ====================
   document.getElementById('brandHomeBtn').addEventListener('click', goHome);
+  document.getElementById('topSyncChip').addEventListener('click', () => navigate('syncCenter'));
   document.getElementById('topDaysChip').addEventListener('click', () => navigate('loveCounter'));
   document.getElementById('topMorphoChip').addEventListener('click', () => navigate('morphoGarden'));
   document.getElementById('topStarsChip').addEventListener('click', () => navigate('achievements'));
@@ -3060,8 +3521,17 @@
   document.getElementById('floatingBack').addEventListener('click', goBack);
 
   // ==================== INITIAL BOOT ====================
+  checkIncomingHashSync();
   updateTopBadges();
   navigate(state.started ? 'map' : 'welcome', {}, false);
+
+  // Auto-reconnect P2P room or Firebase if previously configured
+  if (state.syncRoomCode) {
+    setTimeout(() => connectTwoDevices(state.syncRoomCode, state.syncRole), 600);
+  }
+  if (state.firebaseDbUrl) {
+    startFirebaseAutoPoll();
+  }
 })();
 </script>
 </body>
