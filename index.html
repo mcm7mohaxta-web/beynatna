@@ -987,6 +987,7 @@
     delete copy.musicPlaying;
     delete copy.intimacyUnlocked;
     delete copy.syncRole;
+    delete copy.intimacyPin;
     return copy;
   }
 
@@ -1008,6 +1009,10 @@
     if (Array.isArray(remoteData.secretLetters)) state.secretLetters = remoteData.secretLetters;
     if (Array.isArray(remoteData.gratitudeNotes)) state.gratitudeNotes = remoteData.gratitudeNotes;
     if (Array.isArray(remoteData.customIntimacyCards)) state.customIntimacyCards = remoteData.customIntimacyCards;
+    if (Array.isArray(remoteData.customQA)) state.customQA = remoteData.customQA;
+    if (Array.isArray(remoteData.checkins)) state.checkins = remoteData.checkins;
+    if (remoteData.loveLang) state.loveLang = Object.assign({}, state.loveLang, remoteData.loveLang);
+    if (remoteData.dtLive && (!state.dtLive || (remoteData.dtLive.t || 0) >= (state.dtLive.t || 0))) state.dtLive = remoteData.dtLive;
     if (Array.isArray(remoteData.customQuestions)) state.customQuestions = remoteData.customQuestions;
     if (Array.isArray(remoteData.completedMissions)) state.completedMissions = remoteData.completedMissions;
     if (typeof remoteData.intimacyEnabled === 'boolean') state.intimacyEnabled = remoteData.intimacyEnabled;
@@ -2442,6 +2447,9 @@
       case 'dateGen': container.innerHTML = renderDateGen(); break;
       case 'gratitude': container.innerHTML = renderGratitude(); break;
       case 'achievements': container.innerHTML = renderAchievements(); break;
+      case 'deepTalk': container.innerHTML = renderDeepTalk(); break;
+      case 'loveLang': container.innerHTML = renderLoveLang(); break;
+      case 'checkin': container.innerHTML = renderCheckin(); break;
       case 'settings': container.innerHTML = renderSettings(); break;
       default: container.innerHTML = renderMap();
     }
@@ -2524,6 +2532,12 @@
         </div>
       </div>
 
+      <div class="quick-tools">
+        <div class="tool-tile" onclick="navigate('deepTalk')" style="background:linear-gradient(135deg,#FCE4EC,#F3E5F5);"><span class="emoji">💬</span><div class="title">حوار القلبين</div><div class="sub">أسئلة بالتناوب، من جهاز أو جهازين</div></div>
+        <div class="tool-tile" onclick="navigate('loveLang')"><span class="emoji">💞</span><div class="title">لغات الحب</div><div class="sub">اكتشفا كيف يشعر كل منكما بالحب</div></div>
+        <div class="tool-tile" onclick="navigate('checkin')"><span class="emoji">📈</span><div class="title">ميزان الأسبوع</div><div class="sub">جلسة صراحة قصيرة كل أسبوع</div></div>
+        <div class="tool-tile" onclick="navigate('missions')"><span class="emoji">🌸</span><div class="title">مهمات اليوم</div><div class="sub">8 مهمات تتجدد يومياً</div></div>
+      </div>
       <h2 style="text-align:center; margin-bottom:10px;">🗺️ خريطة عوالم بيناتنا الستة</h2>
 
       <div class="worlds-grid">
@@ -3030,12 +3044,12 @@
       interactionArea = `
         <div style="background:rgba(255,255,255,0.09); padding:18px; border-radius:18px; border:1px solid rgba(248,187,208,0.35); margin-bottom:12px;">
           <div style="text-align:center; margin-bottom:6px;"><span class="tag-pill">${secObj.icon} ${secObj.name}</span></div>
-          <p style="font-size:1.08rem; font-weight:700; text-align:center; color:#FFF8F0;">${card.q}</p>
+          <p style="font-size:1.08rem; font-weight:700; text-align:center; color:#FFF8F0;">${escapeHtml(card.q)}</p>
         </div>
-        <div style="font-size:0.86rem; font-weight:700; margin-bottom:6px; color:#F8BBD0;">✍️ إجابة ${escapeHtml(who.name)} (تُحفظ بسرية تامة):</div>
+        <div style="font-size:0.86rem; font-weight:700; margin-bottom:6px; color:#F8BBD0;">✍️ إجابة ${escapeHtml(who.name)} (لن تظهر للطرف الآخر إلا بموافقتكما معاً):</div>
         <textarea id="intimacyInput" placeholder="اكتب مشاعرك أو رغبتك بكل راحة ووضوح..."></textarea>
         <div class="grid-2">
-          <button type="button" class="btn btn-rose" onclick="submitIntimacyTurn()">🔒 حفظ الإجابة</button>
+          <button type="button" class="btn btn-rose" onclick="submitIntimacyTurn()">🔒 تأكيد الإجابة</button>
           <button type="button" class="btn btn-soft" onclick="nextIntimacyCard()">⏭️ تخطي البطاقة</button>
         </div>
       `;
@@ -3399,11 +3413,16 @@
   };
 
   function renderMissions() {
+    if (state.missionsDate !== getLocalTodayStr()) { state.missionsDate = getLocalTodayStr(); state.completedMissions = []; saveState(); }
     const missions = [
       'قل لشريكك شيئاً محدداً أعجبك فيه اليوم.',
       'اسأل شريكك عن أكثر شيء أتعبه اليوم وكن مستمعاً فقط بكل حب.',
       'أرسل لشريكك نبضة حب أو رسالة قصيرة مفاجئة.',
-      'عناق دافئ لمدة 30 ثانية لتفريغ ضغوط اليوم.'
+      'عناق دافئ لمدة 30 ثانية لتفريغ ضغوط اليوم.',
+      'اشكر شريكك على شيء صغير يفعله يومياً ولا يلتفت له أحد.',
+      'اجلسا 10 دقائق بلا هواتف وتبادلا: أفضل لحظة وأصعب لحظة في يومكما.',
+      'اعتذر عن شيء صغير قبل أن يُطلب منك، أو سامح شيئاً صغيراً بصدق.',
+      'خطّطا لشيء تنتظرانه معاً هذا الأسبوع، ولو كان فنجان قهوة.'
     ];
     return `
       <div class="card">
@@ -3472,7 +3491,7 @@
         </div>
 
         <label style="font-size:0.84rem; font-weight:700;">🔒 رمز حماية PIN لعالم "بين أحضاننا" (4 أرقام - اتركه فارغاً للإلغاء):</label>
-        <input type="password" maxlength="4" value="${state.intimacyPin}" placeholder="مثال: 1234" onchange="state.intimacyPin=this.value.trim(); state.intimacyUnlocked=false; saveState(); showToast('تم تحديث رمز الحماية 🔒');">
+        <input type="password" maxlength="4" inputmode="numeric" value="${escapeHtml(state.intimacyPin)}" placeholder="مثال: 1234" onchange="state.intimacyPin=this.value.trim(); state.intimacyUnlocked=false; saveState(); showToast('تم تحديث رمز الحماية 🔒');">
 
         <div class="grid-2" style="margin-top:12px;">
           <button type="button" class="btn btn-soft" onclick="exportBackup()">📤 تصدير نسخة احتياطية</button>
@@ -3508,6 +3527,179 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
   }
+
+
+  // ==================== ADDED: DEEP TALK / LOVE LANGUAGES / CHECK-IN ====================
+  state.customQA = state.customQA || []; state.checkins = state.checkins || []; state.loveLang = state.loveLang || {};
+  INTIMACY_SECTIONS.push({ id: 'premar', name: 'قبل الزواج', icon: '🕊️' }, { id: 'post', name: 'بعد الزواج', icon: '🏡' });
+  [
+    ['premar','ما أكثر شيء يقلقك أو يوترك بخصوص بداية الحياة الزوجية الخاصة بيننا؟ وكيف أطمئنك؟'],
+    ['premar','ما حدود الراحة عندك التي تحب أن أعرفها وأحترمها من البداية؟'],
+    ['premar','ما الوتيرة التي تريحك في أيامنا الأولى دون استعجال أو ضغط؟'],
+    ['premar','ما المعلومات الصحية التي تحب أن نتعلمها معاً من مختص أو طبيب موثوق قبل الزواج؟'],
+    ['premar','ماذا أحتاج أن أفعل لتشعر بالأمان والثقة قبل أي قرب جسدي؟'],
+    ['premar','ما الإشارة أو الكلمة التي نتفق عليها لنقول «لنتمهل» دون إحراج أو جرح؟'],
+    ['post','ما الذي يجعلك تشعر أنك مرغوب ومحبوب في علاقتنا؟'],
+    ['post','هل التوقيت الذي نخصصه لخصوصيتنا مناسب لك؟ وما الذي تتمنى تعديله بلطف؟'],
+    ['post','ما الشيء الذي كان في بداية زواجنا وتشتاق إليه؟'],
+    ['post','ما الذي تتمنى أن أفعله أكثر، وما الذي تفضل أن أخففه، بأسلوب لطيف؟'],
+    ['post','كيف نتحدث عن رغباتنا وتفضيلاتنا دون مقارنة أو جرح أو خجل؟'],
+    ['post','ما العائق (تعب، أولاد، ضغط عمل) الذي يسرق وقتنا الخاص، وكيف نحميه؟']
+  ].forEach((c, i) => INTIMACY_CARDS.push({ id: 'in_x' + i, sec: c[0], q: c[1] }));
+
+  const DT_CATS = [
+    { id: 'pre', name: 'قبل الزواج', icon: '🕊️' }, { id: 'values', name: 'قيمنا', icon: '🌟' },
+    { id: 'money', name: 'المال', icon: '💰' }, { id: 'conflict', name: 'الخلافات', icon: '🌧️' },
+    { id: 'future', name: 'مستقبلنا', icon: '🚀' }, { id: 'close', name: 'تقارب', icon: '💗' },
+    { id: 'fun', name: 'مرح', icon: '😄' }, { id: 'mine', name: 'أسئلتنا', icon: '✍️' }
+  ];
+  const DT_CARDS = [];
+  const DT_RAW = {
+    pre: ['ما القيم التي لا تتنازل عنها في الحياة الزوجية؟','كيف نقسّم المسؤوليات (البيت، المال، القرارات) بعد الزواج؟','ما توقعاتك مني في علاقتي بأهلك وأهلي؟','ما أكبر مخاوفك من الزواج وكيف نواجهها معاً؟','عند الخلاف: نهدأ أولاً ثم نتحدث، أم نتحدث فوراً؟ وماذا تحتاج مني؟'],
+    values: ['ما أهم ثلاث قيم تريد أن يقوم عليها بيتنا؟','ما الذي تعلمته من أسرتك وتريد أن نحافظ عليه، وما الذي تريد أن نغيّره؟','ما معنى النجاح في الزواج بنظرك؟','ما الذي يشعرك بأنني أحترمك فعلاً؟','كيف نجعل الجانب الروحي جزءاً هادئاً من يومنا؟'],
+    money: ['كيف تحب أن ندير ميزانية البيت؟','ما حلمك المالي الأكبر لنا؟','ما المبلغ الذي نتفق أن أي صرف فوقه يحتاج استشارة؟','ما نظرتك للادخار والديون؟','هل نخصص مصروفاً شخصياً لكل واحد منا؟ وكم تراه عادلاً؟'],
+    conflict: ['ما الذي يشعل غضبك بسرعة وكيف أهدّئك؟','ما الجملة التي تجرحك في الخلاف أكثر من غيرها؟','كيف نصلح الأمر بعد الخلاف: اعتذار، لمسة، أم وقت للهدوء؟','ما الذي تتمنى أن أفهمه فيك دون أن تضطر لشرحه؟','متى تحتاج مساحة بمفردك، ومتى تحتاجني بقربك؟'],
+    future: ['أين نرى أنفسنا بعد 10 سنوات؟','ما الهدف الذي نتشاركه هذا العام؟','كيف نتخيل تربية أطفالنا وما أهم ما نريد غرسه فيهم؟','ما بيت أحلامنا ومدينتنا المثالية؟','ما العادة الجديدة التي نبدأها معاً هذا الشهر؟'],
+    close: ['ما الشيء الصغير الذي أفعله فيشعرك بالحب؟','متى شعرت أنك الأقرب لي؟','ما اللحظة التي تتمنى لو نعيدها معاً؟','ما الذي تحتاجه مني حين تكون تحت الضغط؟','ما الشيء الذي لم تقله لي منذ مدة وتريد قوله الآن؟'],
+    fun: ['ما أسوأ هدية استلمتها في حياتك؟','لو سافرنا غداً إلى أي مكان فأين؟','ما أغنيتنا وما قصتها؟','ما أكثر موقف ضحكنا فيه معاً؟','ما أكلتي المفضلة عندك التي أطبخها أو تطبخها لي؟']
+  };
+  Object.keys(DT_RAW).forEach(k => DT_RAW[k].forEach(q => DT_CARDS.push({ cat: k, q })));
+  let dtCat = 'ALL', dtWho = null;
+
+  function dtPool() {
+    const all = DT_CARDS.concat((state.customQA || []).map(c => ({ cat: 'mine', q: c.q })));
+    return dtCat === 'ALL' ? all : all.filter(c => c.cat === dtCat);
+  }
+  window.dtSetCat = function(c) { dtCat = c; renderScreen(); };
+  window.dtNew = function() {
+    const p = dtPool(); if (!p.length) { showToast('لا توجد أسئلة في هذا القسم بعد ✍️'); return; }
+    state.dtLive = { q: p[Math.floor(Math.random() * p.length)].q, a1: '', a2: '', t: Date.now() };
+    dtWho = null; saveState(); renderScreen();
+  };
+  window.dtPick = function(w) { dtWho = w; renderScreen(); };
+  window.dtSubmit = function(w) {
+    const v = (document.getElementById('dtIn').value || '').trim();
+    if (!v) { showToast('اكتب إجابتك أولاً 🌸'); return; }
+    const L = state.dtLive; L[w] = v; L.t = Date.now(); dtWho = null;
+    if (L.a1 && L.a2) { state.stars = (state.stars || 0) + 3; playSparkleChime(); burstAmbientHearts(14); showToast('+3 نجوم لحوار صادق ⭐'); }
+    saveState(); renderScreen();
+  };
+  window.dtAddQ = function(now) {
+    const el = document.getElementById('dtNewQ'); const q = (el.value || '').trim();
+    if (!q) { showToast('اكتب سؤالك أولاً'); return; }
+    state.customQA.push({ q, t: Date.now() });
+    if (now) { state.dtLive = { q, a1: '', a2: '', t: Date.now() }; dtWho = null; }
+    saveState(); showToast('تمت إضافة سؤالك 💌'); renderScreen();
+  };
+  function renderDeepTalk() {
+    const L = state.dtLive, n1 = escapeHtml(state.p1.name), n2 = escapeHtml(state.p2.name);
+    const tabs = `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px;">
+      <button type="button" class="tag-pill" style="cursor:pointer;border:none;${dtCat==='ALL'?'background:#F8BBD0;':''}" onclick="dtSetCat('ALL')">الكل</button>
+      ${DT_CATS.map(c => `<button type="button" class="tag-pill" style="cursor:pointer;border:none;${dtCat===c.id?'background:#F8BBD0;':''}" onclick="dtSetCat('${c.id}')">${c.icon} ${c.name}</button>`).join('')}</div>`;
+    let area = '';
+    if (!L || !L.q) {
+      area = `<button type="button" class="btn btn-rose btn-block" onclick="dtNew()">🎲 اسحبا سؤالاً</button>`;
+    } else if (L.a1 && L.a2) {
+      area = `<div class="answers-compare">
+        <div class="answer-bubble"><div style="font-weight:800;color:#6A1B4D;">🌸 ${n1}:</div><div>${escapeHtml(L.a1)}</div></div>
+        <div class="answer-bubble"><div style="font-weight:800;color:#AD1457;">🌸 ${n2}:</div><div>${escapeHtml(L.a2)}</div></div></div>
+        <p style="text-align:center;font-size:0.84rem;margin:10px 0;">💡 تمرين: كل واحد يقول للآخر «أكثر شيء أعجبني في إجابتك...» قبل أي تعليق.</p>
+        <button type="button" class="btn btn-rose btn-block" onclick="dtNew()">✨ سؤال جديد</button>`;
+    } else {
+      const who = dtWho && !L[dtWho] ? dtWho : null;
+      area = `<div style="text-align:center;margin-bottom:10px;font-weight:700;">${L.a1?'✅':'⏳'} ${n1} &nbsp;•&nbsp; ${L.a2?'✅':'⏳'} ${n2}</div>`;
+      if (who) {
+        area += `<textarea id="dtIn" placeholder="اكتب إجابتك بصدق وراحة..."></textarea>
+          <button type="button" class="btn btn-rose btn-block" onclick="dtSubmit('${who}')">🔒 تأكيد إجابتي</button>`;
+      } else {
+        area += `<p style="text-align:center;font-size:0.86rem;margin-bottom:8px;">الإجابة تبقى مخفية حتى يجيب الطرفان. على جهاز واحد: أجب ثم سلّم الهاتف. على جهازين: كل واحد يجيب من جهازه.</p><div class="grid-2">
+          ${!L.a1?`<button type="button" class="btn" onclick="dtPick('a1')">أنا ${n1}</button>`:''}
+          ${!L.a2?`<button type="button" class="btn" onclick="dtPick('a2')">أنا ${n2}</button>`:''}</div>
+          <button type="button" class="btn btn-soft btn-block" style="margin-top:8px;" onclick="dtNew()">⏭️ سؤال آخر</button>`;
+      }
+    }
+    return `<div class="card"><h2 style="text-align:center;">💬 حوار القلبين</h2>
+      <p style="text-align:center;font-size:0.84rem;margin-bottom:10px;">أسئلة تقرّبكما، وتقدران تكتبان أسئلتكما الخاصة لبعض.</p>${tabs}
+      ${L && L.q ? `<div style="background:linear-gradient(135deg,#FFF8F0,#FCE4EC);padding:18px;border-radius:18px;border:1px solid #F8BBD0;margin-bottom:12px;text-align:center;font-weight:800;font-size:1.05rem;">${escapeHtml(L.q)}</div>` : ''}
+      ${area}</div>
+      <div class="card"><h3>✍️ اسأل شريكك سؤالك الخاص</h3>
+        <input type="text" id="dtNewQ" placeholder="مثال: شنو الشي اللي تتمنى نسويه سوية هالسنة؟">
+        <div class="grid-2"><button type="button" class="btn btn-rose" onclick="dtAddQ(true)">📨 اسأله الآن</button>
+        <button type="button" class="btn btn-soft" onclick="dtAddQ(false)">➕ احفظه لوقت لاحق</button></div></div>`;
+  }
+
+  const LL_NAMES = { W: 'كلمات التقدير', T: 'الوقت المشترك', G: 'الهدايا', S: 'الخدمة والمساعدة', P: 'اللمسة والقرب' };
+  const LL_TIPS = { W: 'قل له/لها شيئاً محدداً تقدّره كل يوم، ورسائل قصيرة تصنع فرقاً كبيراً.', T: 'خصصا وقتاً بلا هواتف، الانتباه الكامل أغلى من أي هدية.', G: 'هدية صغيرة معبّرة تقول «فكرت فيك»، ليس المهم ثمنها.', S: 'خفّف عنه/عنها مهمة ثقيلة دون أن يُطلب منك.', P: 'عناق، مسك يد، قرب جسدي هادئ يومياً.' };
+  const LL_Q = [
+    ['أحب أن أسمع كلمات حب وتقدير','W','أحب أن نقضي وقتاً معاً دون هواتف','T'],
+    ['أحب هدية صغيرة مفاجئة','G','أحب أن يساعدني بعمل يخفف عني','S'],
+    ['أحب العناق والقرب الجسدي','P','أحب رسالة مديح صادقة','W'],
+    ['أحب أن يخصص لي وقتاً كاملاً','T','أحب أن يتذكر شيئاً أحبه ويحضره لي','G'],
+    ['أحب أن ينجز عني مهمة ثقيلة','S','أحب مسك اليد والقرب','P'],
+    ['أحب كلمات التشجيع قبل يوم صعب','W','أحب أن يرتب لي أمراً أحتاجه','S'],
+    ['أحب جلسة هادئة وأحاديث طويلة','T','أحب أن يحتضنني عند التعب','P'],
+    ['أحب هدية تعبّر عن اهتمامه','G','أحب كلمات امتنان صريحة','W'],
+    ['أحب أن يقضي لي حاجة دون أن أطلب','S','أحب أن نقضي يوماً كاملاً معاً','T'],
+    ['أحب لمسة حانية عابرة خلال اليوم','P','أحب هدية تذكّره بي','G']
+  ];
+  let ll = { who: null, i: 0, sc: {} };
+  window.llStart = function(w) { ll = { who: w, i: 0, sc: { W: 0, T: 0, G: 0, S: 0, P: 0 } }; renderScreen(); };
+  window.llAns = function(k) {
+    ll.sc[k]++; ll.i++;
+    if (ll.i >= LL_Q.length) {
+      state.loveLang[ll.who] = ll.sc; state.stars = (state.stars || 0) + 2; ll.who = null;
+      saveState(); playSparkleChime(); showToast('تم حفظ نتيجتك 💞 +2 نجمة');
+    }
+    renderScreen();
+  };
+  function llTop(sc) { return Object.keys(sc).sort((a, b) => sc[b] - sc[a])[0]; }
+  function renderLoveLang() {
+    if (ll.who) {
+      const q = LL_Q[ll.i];
+      return `<div class="card" style="text-align:center;"><h2>💞 لغات الحب</h2>
+        <p style="font-size:0.84rem;">سؤال ${ll.i + 1} من ${LL_Q.length} — اختر الأقرب لقلبك</p>
+        <button type="button" class="btn btn-soft btn-block" style="margin:8px 0;" onclick="llAns('${q[1]}')">${q[0]}</button>
+        <button type="button" class="btn btn-soft btn-block" onclick="llAns('${q[3]}')">${q[2]}</button></div>`;
+    }
+    const cell = (k, p) => {
+      const sc = state.loveLang[k];
+      if (!sc) return `<div class="answer-bubble"><strong>${escapeHtml(p.name)}</strong><br><small>لم يُجرِ الاختبار بعد</small></div>`;
+      const t = llTop(sc);
+      return `<div class="answer-bubble"><strong>${escapeHtml(p.name)}</strong><br>لغته الأولى: <strong>${LL_NAMES[t]}</strong><br><small>${LL_TIPS[t]}</small></div>`;
+    };
+    return `<div class="card" style="text-align:center;"><h2>💞 لغات الحب الخمس</h2>
+      <p style="font-size:0.86rem;margin-bottom:10px;">كل شخص يشعر بالحب بطريقة مختلفة. اختبار 10 أسئلة، ويظهر لكل منكما كيف يحب أن يُحَب.</p>
+      <div class="grid-2"><button type="button" class="btn" onclick="llStart('p1')">اختبار ${escapeHtml(state.p1.name)}</button>
+      <button type="button" class="btn" onclick="llStart('p2')">اختبار ${escapeHtml(state.p2.name)}</button></div></div>
+      <div class="card"><div class="grid-2">${cell('p1', state.p1)}${cell('p2', state.p2)}</div>
+      <p style="font-size:0.82rem;margin-top:10px;">💡 اقرأ لغة شريكك وطبّقها هذا الأسبوع، وانظر الفرق.</p></div>`;
+  }
+
+  const CK_ITEMS = ['أشعر أنك تسمعني حقاً', 'أشعر بالقرب العاطفي بيننا', 'أشعر بدعمك وقت الضغط', 'أنا راضٍ عن وقتنا الخاص معاً'];
+  window.saveCheckin = function() {
+    const who = document.getElementById('ckWho').value;
+    const vals = CK_ITEMS.map((_, i) => parseInt(document.getElementById('ck' + i).value, 10));
+    const note = (document.getElementById('ckNote').value || '').trim();
+    state.checkins.unshift({ id: 'c_' + Date.now(), date: getLocalTodayStr(), who, vals, note });
+    state.checkins = state.checkins.slice(0, 40);
+    state.stars = (state.stars || 0) + 1; saveState(); playSparkleChime(); showToast('تم حفظ ميزانك +1 ⭐'); renderScreen();
+  };
+  function renderCheckin() {
+    const opts = [5, 4, 3, 2, 1].map(n => `<option value="${n}">${n}</option>`).join('');
+    const rows = state.checkins.slice(0, 6).map(c => `<div class="answer-bubble" style="margin-bottom:6px;"><strong>${escapeHtml(c.who)}</strong> • ${escapeHtml(c.date)} • المتوسط ${(c.vals.reduce((a, b) => a + b, 0) / c.vals.length).toFixed(1)}/5${c.note ? '<br><small>' + escapeHtml(c.note) + '</small>' : ''}</div>`).join('');
+    return `<div class="card"><h2 style="text-align:center;">📈 ميزان الأسبوع</h2>
+      <p style="font-size:0.84rem;text-align:center;margin-bottom:10px;">5 دقائق كل أسبوع، قيّم بصدق (5 = ممتاز، 1 = أحتاج اهتماماً)، ثم تحدثا عن أقل رقم بلطف.</p>
+      <select id="ckWho"><option value="${escapeHtml(state.p1.name)}">${escapeHtml(state.p1.name)}</option><option value="${escapeHtml(state.p2.name)}">${escapeHtml(state.p2.name)}</option></select>
+      ${CK_ITEMS.map((t, i) => `<label style="font-size:0.88rem;font-weight:700;">${t}</label><select id="ck${i}">${opts}</select>`).join('')}
+      <textarea id="ckNote" placeholder="شيء تتمنى أن نعمله هذا الأسبوع (اختياري)"></textarea>
+      <button type="button" class="btn btn-rose btn-block" onclick="saveCheckin()">💾 حفظ</button></div>
+      ${rows ? `<div class="card"><h3>آخر التقييمات</h3>${rows}</div>` : ''}`;
+  }
+  // PWA files (manifest + service worker) when hosted over https
+  try {
+    const l = document.createElement('link'); l.rel = 'manifest'; l.href = 'manifest.json'; document.head.appendChild(l);
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  } catch (e) {}
 
   // ==================== WIRE STATIC TOP & FLOATING BUTTONS ====================
   document.getElementById('brandHomeBtn').addEventListener('click', goHome);
