@@ -50,7 +50,6 @@
     color: #FFF8F0;
   }
 
-  /* Ambient Canvas - Strictly non-blocking so every button works on first tap */
   #ambientCanvas {
     position: fixed;
     top: 0;
@@ -72,13 +71,12 @@
     flex-direction: column;
   }
 
-  /* Top Header Bar */
   .top-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(12px);
     padding: 10px 14px;
     border-radius: 50px;
@@ -153,7 +151,6 @@
     box-shadow: 0 0 12px rgba(173, 20, 87, 0.5);
   }
 
-  /* Navigation Breadcrumb & Back Bar */
   .nav-bar {
     display: flex;
     align-items: center;
@@ -187,7 +184,6 @@
     color: #E1BEE7;
   }
 
-  /* Floating Back Button */
   #floatingBack {
     position: fixed;
     bottom: 20px;
@@ -207,7 +203,6 @@
     gap: 6px;
   }
 
-  /* Cards & Containers */
   .card {
     background: var(--card-bg);
     backdrop-filter: blur(14px);
@@ -216,7 +211,7 @@
     box-shadow: var(--shadow);
     border: 1px solid rgba(255, 255, 255, 0.85);
     margin-bottom: 16px;
-    animation: fadeSlideIn 0.3s ease;
+    animation: fadeSlideIn 0.25s ease;
   }
 
   body.intimacy-theme .card {
@@ -226,7 +221,7 @@
   }
 
   @keyframes fadeSlideIn {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
@@ -241,7 +236,6 @@
     color: #F8BBD0;
   }
 
-  /* Buttons */
   .btn {
     background: linear-gradient(135deg, var(--burgundy), #9C27B0);
     color: #fff;
@@ -284,7 +278,6 @@
     width: 100%;
   }
 
-  /* Romantic Whisper Banner */
   .whisper-banner {
     background: linear-gradient(135deg, rgba(255, 228, 236, 0.94), rgba(243, 229, 245, 0.94));
     border: 1px dashed var(--coral);
@@ -297,7 +290,6 @@
     margin-bottom: 14px;
   }
 
-  /* Couple Stage */
   .couple-stage {
     display: flex;
     align-items: center;
@@ -313,11 +305,20 @@
   .avatar-box {
     text-align: center;
     cursor: pointer;
-    transition: transform 0.25s ease;
+    padding: 8px 12px;
+    border-radius: 18px;
+    border: 2px solid transparent;
+    transition: all 0.25s ease;
+  }
+
+  .avatar-box.selected-actor {
+    border-color: var(--burgundy);
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 6px 18px rgba(106, 27, 77, 0.14);
   }
 
   .avatar-box.reacting {
-    transform: scale(1.1) translateY(-4px);
+    transform: scale(1.08) translateY(-4px);
   }
 
   .avatar-name {
@@ -351,7 +352,6 @@
     100% { transform: scale(1); }
   }
 
-  /* Quick Tools Grid */
   .quick-tools {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -386,7 +386,6 @@
     color: var(--text-muted);
   }
 
-  /* 6 Worlds Map Grid */
   .worlds-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -436,68 +435,83 @@
 
   .studio-tab {
     flex: 1;
-    padding: 10px;
-    border-radius: 14px;
-    border: 1.5px solid var(--soft-pink);
+    padding: 12px 10px;
+    border-radius: 16px;
+    border: 2px solid var(--soft-pink);
     background: #FFF;
     font-weight: 800;
+    font-size: 0.94rem;
     color: var(--burgundy);
     cursor: pointer;
+    transition: all 0.2s;
   }
 
   .studio-tab.active {
     background: linear-gradient(135deg, var(--burgundy), #AD1457);
     color: #fff;
     border-color: transparent;
+    box-shadow: 0 6px 16px rgba(106, 27, 77, 0.25);
   }
 
   .hair-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 420px) {
+    .hair-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
 
   .hair-option {
     background: #FFF8F0;
     border: 1.5px solid #F8BBD0;
     border-radius: 14px;
-    padding: 8px 6px;
+    padding: 10px 8px;
     text-align: center;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 700;
     color: var(--burgundy);
     cursor: pointer;
+    user-select: none;
+    transition: transform 0.14s, background 0.14s;
+  }
+
+  .hair-option:active {
+    transform: scale(0.96);
   }
 
   .hair-option.selected {
     background: linear-gradient(135deg, #FCE4EC, #F3E5F5);
-    border-color: var(--burgundy);
-    box-shadow: 0 3px 10px rgba(106, 27, 77, 0.18);
+    border: 2px solid var(--burgundy);
+    box-shadow: 0 4px 12px rgba(106, 27, 77, 0.2);
   }
 
   .swatch-row {
     display: flex;
-    gap: 8px;
+    gap: 9px;
     flex-wrap: wrap;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
   }
 
   .swatch-btn {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
     border: 2.5px solid #fff;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.22);
     cursor: pointer;
+    transition: transform 0.15s;
   }
 
   .swatch-btn.selected {
-    outline: 2.5px solid var(--burgundy);
-    transform: scale(1.12);
+    outline: 3px solid var(--burgundy);
+    transform: scale(1.14);
   }
 
-  /* Dedicated Morpho Butterfly Garden Arena */
   #morphoGardenCanvas {
     width: 100%;
     height: 300px;
@@ -510,7 +524,6 @@
     margin: 10px 0;
   }
 
-  /* Form Elements */
   input[type="text"], input[type="date"], input[type="password"], textarea, select {
     width: 100%;
     padding: 12px 14px;
@@ -558,7 +571,6 @@
     color: var(--text-dark);
   }
 
-  /* Wheel of Love */
   .wheel-disc {
     width: 210px;
     height: 210px;
@@ -698,7 +710,6 @@
 <div id="toast"></div>
 
 <div id="app">
-  <!-- Top Bar -->
   <div class="top-bar">
     <div class="brand-pill" id="brandHomeBtn">
       <span>💖</span>
@@ -709,34 +720,31 @@
         <span>📅</span><span id="daysBadge">1</span> يوم
       </div>
       <div class="stat-chip" id="topMorphoChip" title="حديقة فراشات مورفو">
-        <span>🦋</span><span id="morphoBadge">3</span>
+        <span>🦋</span><span id="morphoBadge">5</span>
       </div>
       <div class="stat-chip" id="topStarsChip" title="نجوم التعاون">
         <span>⭐</span><span id="starsBadge">15</span>
       </div>
-      <button class="icon-btn" id="musicToggleBtn" title="تشغيل/إيقاف الموسيقى الرومانسية">🎹</button>
-      <button class="icon-btn" id="settingsBtn" title="الإعدادات">⚙️</button>
+      <button type="button" class="icon-btn" id="musicToggleBtn" title="تشغيل/إيقاف الموسيقى الرومانسية">🎹</button>
+      <button type="button" class="icon-btn" id="settingsBtn" title="الإعدادات">⚙️</button>
     </div>
   </div>
 
-  <!-- Navigation / Smart Back Bar -->
   <div class="nav-bar" id="navBar" style="display:none;">
-    <button class="back-btn" id="topBackBtn">→ رجوع</button>
+    <button type="button" class="back-btn" id="topBackBtn">→ رجوع</button>
     <div class="breadcrumb" id="breadcrumbText">الرئيسية</div>
   </div>
 
-  <!-- Dynamic Screen Container -->
   <main id="screenContainer"></main>
 </div>
 
-<!-- Floating One-Hand Back Button -->
-<button id="floatingBack">→ رجوع</button>
+<button type="button" id="floatingBack">→ رجوع</button>
 
 <script>
 (function() {
   'use strict';
 
-  // ==================== SAFE STORAGE (WORKS IN SANDBOXED IFRAMES & FILES) ====================
+  // ==================== SAFE STORAGE ====================
   const memoryFallback = {};
   const safeStorage = {
     get(key) {
@@ -782,7 +790,7 @@
   }
 
   // ==================== STATE ====================
-  const STORAGE_KEY = 'beynatna_v9_custom_couple';
+  const STORAGE_KEY = 'beynatna_v10_fixed_studio';
   const defaultP1 = {
     name: 'الزوج',
     skin: '#F3C6A5',
@@ -895,7 +903,6 @@
   }
 
   // ==================== SMOOTH GLITCH-FREE ROMANTIC INSTRUMENTAL ENGINE (65 BPM) ====================
-  // Uses Web Audio API Lookahead Scheduler on hardware clock (AudioContext.currentTime) for zero stuttering
   let audioCtx = null;
   let masterBus = null;
   let reverbSend = null;
@@ -905,21 +912,19 @@
   let currentBeat = 0;
 
   const BPM = 65;
-  const BEAT_DUR = 60 / BPM; // ~0.923s per beat
+  const BEAT_DUR = 60 / BPM;
 
-  // Lush 8-bar romantic chord progression in F Major / D Minor (65 BPM, 4 beats per bar = 32 beats loop)
   const CHORD_LOOP = [
-    { root: 87.31, pad: [174.61, 220.00, 261.63, 329.63], arp: [174.61, 261.63, 329.63, 349.23], violin: 523.25 }, // Fmaj7
-    { root: 82.41, pad: [164.81, 196.00, 261.63, 329.63], arp: [164.81, 261.63, 329.63, 392.00], violin: 493.88 }, // C/E
-    { root: 73.42, pad: [146.83, 174.61, 220.00, 261.63], arp: [146.83, 220.00, 261.63, 349.23], violin: 440.00 }, // Dm7
-    { root: 116.54, pad: [233.08, 293.66, 349.23, 440.00], arp: [233.08, 349.23, 440.00, 523.25], violin: 392.00 }, // Bbmaj7
-    { root: 110.00, pad: [220.00, 261.63, 329.63, 392.00], arp: [220.00, 329.63, 392.00, 493.88], violin: 523.25 }, // Am7
-    { root: 73.42, pad: [146.83, 174.61, 220.00, 329.63], arp: [146.83, 220.00, 329.63, 349.23], violin: 587.33 }, // Dm9
-    { root: 98.00, pad: [196.00, 233.08, 293.66, 349.23], arp: [196.00, 293.66, 349.23, 440.00], violin: 523.25 }, // Gm7
-    { root: 65.41, pad: [130.81, 174.61, 196.00, 293.66], arp: [130.81, 196.00, 293.66, 349.23], violin: 440.00 }  // Csus4
+    { root: 87.31, pad: [174.61, 220.00, 261.63, 329.63], arp: [174.61, 261.63, 329.63, 349.23], violin: 523.25 },
+    { root: 82.41, pad: [164.81, 196.00, 261.63, 329.63], arp: [164.81, 261.63, 329.63, 392.00], violin: 493.88 },
+    { root: 73.42, pad: [146.83, 174.61, 220.00, 261.63], arp: [146.83, 220.00, 261.63, 349.23], violin: 440.00 },
+    { root: 116.54, pad: [233.08, 293.66, 349.23, 440.00], arp: [233.08, 349.23, 440.00, 523.25], violin: 392.00 },
+    { root: 110.00, pad: [220.00, 261.63, 329.63, 392.00], arp: [220.00, 329.63, 392.00, 493.88], violin: 523.25 },
+    { root: 73.42, pad: [146.83, 174.61, 220.00, 329.63], arp: [146.83, 220.00, 329.63, 349.23], violin: 587.33 },
+    { root: 98.00, pad: [196.00, 233.08, 293.66, 349.23], arp: [196.00, 293.66, 349.23, 440.00], violin: 523.25 },
+    { root: 65.41, pad: [130.81, 174.61, 196.00, 293.66], arp: [130.81, 196.00, 293.66, 349.23], violin: 440.00 }
   ];
 
-  // Gentle lyrical piano melody notes (beats 0..31)
   const PIANO_MELODY = {
     0: 523.25, 2: 587.33, 3: 659.25,
     4: 587.33, 6: 523.25,
@@ -937,7 +942,6 @@
       if (!AC) return null;
       audioCtx = new AC();
 
-      // Master Compressor & Warm Lowpass to guarantee smooth studio sound with zero clipping
       const compressor = audioCtx.createDynamicsCompressor();
       compressor.threshold.value = -20;
       compressor.knee.value = 18;
@@ -950,7 +954,6 @@
       masterBus.connect(compressor);
       compressor.connect(audioCtx.destination);
 
-      // Lightweight Stereo Delay Reverb Bus (very low CPU, lush hall tail)
       const delayL = audioCtx.createDelay(1.0);
       const delayR = audioCtx.createDelay(1.0);
       delayL.delayTime.value = 0.34;
@@ -992,7 +995,6 @@
     });
   }
 
-  // 1. Gentle Felt Piano
   function schedulePianoNote(freq, startTime, duration, velocity = 0.055) {
     if (!audioCtx || !masterBus) return;
     const osc1 = audioCtx.createOscillator();
@@ -1031,7 +1033,6 @@
     osc1.onended = () => safeCleanupNodes([osc1, osc2, subGain, filter, env]);
   }
 
-  // 2. Delicate Violin Harmony with gentle vibrato
   function scheduleViolinHarmony(freq, startTime, duration) {
     if (!audioCtx || !masterBus) return;
     const osc = audioCtx.createOscillator();
@@ -1072,7 +1073,6 @@
     osc.onended = () => safeCleanupNodes([osc, vib, vibGain, filter, env]);
   }
 
-  // 3. Warm Ambient Pad Chord
   function scheduleAmbientPad(freqs, startTime, duration) {
     if (!audioCtx || !masterBus) return;
     const filter = audioCtx.createBiquadFilter();
@@ -1104,7 +1104,6 @@
     oscs[0].onended = () => safeCleanupNodes([...oscs, filter, env]);
   }
 
-  // 4. Subtle Acoustic Guitar Pluck & Warm Bass
   function scheduleGuitarPluck(freq, startTime, duration) {
     if (!audioCtx || !masterBus) return;
     const osc = audioCtx.createOscillator();
@@ -1141,7 +1140,6 @@
     const isIntimacy = currentScreen === 'intimacy';
     const octaveShift = isIntimacy ? 0.5 : 1.0;
 
-    // Start of each 4-beat bar: Warm Ambient Pad + Soft Root Bass + Violin Harmony
     if (beatInBar === 0) {
       scheduleAmbientPad(chord.pad.map(f => f * octaveShift), time, barDur + 0.4);
       schedulePianoNote(chord.root, time, barDur * 0.95, 0.048);
@@ -1150,18 +1148,15 @@
       }
     }
 
-    // Subtle Acoustic Guitar arpeggio across all 4 beats
     const guitarFreq = chord.arp[beatInBar] * (isIntimacy ? 0.5 : 1);
     scheduleGuitarPluck(guitarFreq, time, BEAT_DUR * 1.45);
 
-    // Gentle Felt Piano Melody
     if (PIANO_MELODY[step] !== undefined) {
       const melFreq = PIANO_MELODY[step] * (isIntimacy ? 0.5 : 1);
       schedulePianoNote(melFreq, time, BEAT_DUR * 2.1, 0.052);
     }
   }
 
-  // Lookahead Scheduler: schedules 1.6s ahead every 250ms so UI rendering never causes audio gaps
   function runAudioScheduler() {
     if (!isMusicActive || !audioCtx) return;
     while (nextBeatTime < audioCtx.currentTime + 1.6) {
@@ -1173,8 +1168,7 @@
 
   function startRomanticMusic() {
     const ctx = ensureAudioEngine();
-    if (!ctx) return;
-    if (isMusicActive) return;
+    if (!ctx || isMusicActive) return;
     isMusicActive = true;
     state.musicPlaying = true;
     nextBeatTime = ctx.currentTime + 0.08;
@@ -1217,7 +1211,7 @@
     schedulePianoNote(98.00, now + 0.18, 0.45, 0.08);
   }
 
-  // ==================== AMBIENT BACKGROUND CANVAS (GENTLE FLOATING PETALS & HEARTS) ====================
+  // ==================== AMBIENT BACKGROUND CANVAS ====================
   const ambientCanvas = document.getElementById('ambientCanvas');
   const actx = ambientCanvas.getContext('2d');
   let ambientItems = [];
@@ -1307,7 +1301,7 @@
   }
   loopAmbient();
 
-  // ==================== DEDICATED MORPHO BUTTERFLY GARDEN (SEPARATE INTERACTIVE VIEW) ====================
+  // ==================== DEDICATED MORPHO BUTTERFLY GARDEN ====================
   let gardenAnimId = null;
   let gardenButterflies = [];
   let gardenSparkles = [];
@@ -1372,13 +1366,11 @@
       if (!document.getElementById('morphoGardenCanvas')) return;
       gctx.clearRect(0, 0, gc.width, gc.height);
 
-      // Soft glowing sunbeams & flowers in garden
       gctx.fillStyle = 'rgba(255,255,255,0.28)';
       gctx.beginPath();
       gctx.arc(gc.width * 0.2, 45, 36, 0, Math.PI * 2);
       gctx.fill();
 
-      // Update & draw Morpho butterflies
       gardenButterflies.forEach(b => {
         b.phase += 0.18;
         b.x += b.vx + Math.sin(b.phase * 0.25) * 0.6;
@@ -1421,7 +1413,6 @@
         gctx.restore();
       });
 
-      // Sparkles
       for (let i = gardenSparkles.length - 1; i >= 0; i--) {
         const sp = gardenSparkles[i];
         sp.x += sp.vx;
@@ -1486,7 +1477,7 @@
     showToast(msgs[Math.floor(Math.random() * msgs.length)]);
   };
 
-  // ==================== CHARACTER STUDIO (WITH CUSTOM COUPLE HAIRSTYLES FROM PHOTO) ====================
+  // ==================== CHARACTER STUDIO (FULLY FIXED EVENT DELEGATION & WIFE CUSTOMIZATION) ====================
   const HAIR_STYLES = [
     { id: 'husband_wavy', label: 'تسريحة الزوج المموجة 🧔🏻‍♂️' },
     { id: 'wife_sidebraid', label: 'ضفيرة الزوجة الجانبية 👩‍🦰' },
@@ -1508,21 +1499,6 @@
   const OUTFIT_COLORS = ['#555B34', '#1E1E24', '#2E4053', '#AD1457', '#6A1B4D', '#0077B6', '#2E7D32', '#D88C9A'];
 
   let studioActivePlayer = 'p1';
-
-  window.setStudioPlayer = function(who) {
-    if (who === 'p1' || who === 'p2') {
-      studioActivePlayer = who;
-      playSparkleChime();
-      renderScreen();
-    }
-  };
-
-  window.openStudioFor = function(who) {
-    if (who === 'p1' || who === 'p2') {
-      studioActivePlayer = who;
-    }
-    navigate('setup');
-  };
 
   function renderAvatarSVG(player, size = 82) {
     const uid = 'av_' + Math.random().toString(36).slice(2, 7);
@@ -1553,10 +1529,8 @@
     // Back Hair Layer
     let backHair = '';
     if (hs === 'wife_sidebraid') {
-      // Long copper-red back hair + detailed side braid over left shoulder (viewer right)
       backHair = `
         <path d="M25 40 C23 64 27 78 35 80 L67 80 C74 75 76 62 74 40 Z" fill="${player.hair}"/>
-        <!-- Side Braid -->
         <g>
           <ellipse cx="69" cy="64" rx="5.5" ry="5" fill="${player.hair}" stroke="#1E1E24" stroke-width="0.9"/>
           <ellipse cx="71" cy="71" rx="5.2" ry="4.8" fill="${player.hair}" stroke="#1E1E24" stroke-width="0.9"/>
@@ -1585,17 +1559,14 @@
     // Front Hair Layer
     let frontHair = `<path d="M27 42 C27 21 38 15 50 15 C62 15 73 21 73 42 C68 30 56 27 50 29 C42 27 32 30 27 42 Z" fill="${player.hair}"/>`;
     if (hs === 'husband_wavy') {
-      // Textured wavy voluminous dark hair on top, tapered neatly on sides
       frontHair = `
         <path d="M27 44 C26 32 28 22 33 18 C37 14 43 13 50 13 C57 13 63 14 67 18 C72 22 74 32 73 44 C71 34 69 27 65 25 C58 23 42 23 35 25 C31 27 29 34 27 44 Z" fill="${player.hair}"/>
         <path d="M34 20 Q40 15 46 19 Q52 14 58 19 Q64 15 67 21" stroke="rgba(255,255,255,0.22)" stroke-width="1.8" fill="none" stroke-linecap="round"/>
         <path d="M36 24 Q43 20 50 23 Q57 20 64 24" stroke="rgba(255,255,255,0.16)" stroke-width="1.5" fill="none" stroke-linecap="round"/>
       `;
     } else if (hs === 'wife_sidebraid') {
-      // Soft wispy fringe + two long face-framing side strands
       frontHair = `
         <path d="M27 43 C27 21 38 15 50 15 C62 15 73 21 73 43 C70 32 65 26 60 25 L57 36 L53 26 L49 37 L45 26 L41 35 L38 25 C33 27 29 33 27 43 Z" fill="${player.hair}"/>
-        <!-- Face-framing front strands -->
         <path d="M27 38 C26 52 28 66 32 74 C31 62 30 48 31 38 Z" fill="${player.hair}"/>
         <path d="M73 38 C74 52 72 66 68 74 C69 62 70 48 69 38 Z" fill="${player.hair}"/>
       `;
@@ -1613,15 +1584,13 @@
       }
     }
 
-    // Accessories (including husband's rectangular black glasses + neatly trimmed beard & mustache)
+    // Accessories
     let acc = '';
     if (player.accessory === 'glasses_beard') {
       acc = `
-        <!-- Rectangular Dark Glasses -->
         <rect x="31" y="40" width="16" height="11" rx="2.5" stroke="#1C191A" stroke-width="2.1" fill="rgba(255,255,255,0.12)"/>
         <rect x="53" y="40" width="16" height="11" rx="2.5" stroke="#1C191A" stroke-width="2.1" fill="rgba(255,255,255,0.12)"/>
         <line x1="47" y1="44" x2="53" y2="44" stroke="#1C191A" stroke-width="2.2"/>
-        <!-- Trimmed Mustache & Chin Beard -->
         <path d="M42 55 Q50 52 58 55" stroke="${player.hair}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
         <path d="M31 53 C32 68 41 72 50 72 C59 72 68 68 69 53 C66 63 59 66 50 66 C41 66 34 63 31 53 Z" fill="${player.hair}" opacity="0.88"/>
       `;
@@ -1652,6 +1621,227 @@
       </svg>
     `;
   }
+
+  function renderSetup() {
+    const active = state[studioActivePlayer];
+    const isP1 = studioActivePlayer === 'p1';
+    return `
+      <div class="card">
+        <h2 style="text-align:center;">🎨 استوديو الشخصيات التفاعلي</h2>
+        <p style="text-align:center; font-size:0.84rem; color:var(--text-muted); margin-bottom:8px;">
+          أنت تعدّل الآن شخصية: <strong style="color:var(--burgundy);">${escapeHtml(active.name)} (${isP1 ? 'الزوج' : 'الزوجة'})</strong>
+        </p>
+
+        <!-- Live Interactive Couple Preview Stage -->
+        <div class="couple-stage" style="margin-top:8px;">
+          <div class="avatar-box ${isP1 ? 'selected-actor' : ''}" id="studioAv1" data-select-actor="p1">
+            ${renderAvatarSVG(state.p1, 92)}
+            <div class="avatar-name">${escapeHtml(state.p1.name)}</div>
+            <div style="font-size:0.72rem; color:var(--burgundy); font-weight:700;">${isP1 ? '✏️ قيد التعديل' : 'اضغط للتعديل'}</div>
+          </div>
+          <div style="text-align:center;">
+            <button type="button" class="pulse-heart-btn" id="studioPreviewReactBtn" title="معاينة التفاعل">💞</button>
+            <div style="font-size:0.75rem; font-weight:700; color:var(--burgundy);">اضغط للتفاعل</div>
+          </div>
+          <div class="avatar-box ${!isP1 ? 'selected-actor' : ''}" id="studioAv2" data-select-actor="p2">
+            ${renderAvatarSVG(state.p2, 92)}
+            <div class="avatar-name">${escapeHtml(state.p2.name)}</div>
+            <div style="font-size:0.72rem; color:var(--burgundy); font-weight:700;">${!isP1 ? '✏️ قيد التعديل' : 'اضغط للتعديل'}</div>
+          </div>
+        </div>
+
+        <div style="text-align:center; margin-bottom:12px;">
+          <button type="button" class="btn-soft" id="restorePhotoLookBtn" style="padding:7px 15px; border-radius:14px; font-size:0.83rem; font-weight:700; cursor:pointer;">✨ استعادة إطلالتنا المطابقة للصورة</button>
+        </div>
+
+        <!-- Tabs -->
+        <div class="studio-tabs">
+          <button type="button" class="studio-tab ${isP1?'active':''}" data-select-actor="p1">🧔🏻‍♂️ تخصيص ${escapeHtml(state.p1.name)}</button>
+          <button type="button" class="studio-tab ${!isP1?'active':''}" data-select-actor="p2">👩‍🦰 تخصيص ${escapeHtml(state.p2.name)}</button>
+        </div>
+
+        <label style="font-size:0.84rem; font-weight:700;">الاسم:</label>
+        <input type="text" id="studioNameInput" value="${escapeHtml(active.name)}" placeholder="اكتب الاسم هنا...">
+
+        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">اختر التسريحة أو الحجاب (13 خياراً):</label>
+        <div class="hair-grid">
+          ${HAIR_STYLES.map(h => `
+            <div class="hair-option ${active.hairStyle===h.id?'selected':''}" data-studio-field="hairStyle" data-studio-val="${h.id}">
+              ${h.label}
+            </div>
+          `).join('')}
+        </div>
+
+        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">لون البشرة:</label>
+        <div class="swatch-row">
+          ${SKIN_COLORS.map(c => `
+            <div class="swatch-btn ${active.skin===c?'selected':''}" style="background:${c};" data-studio-field="skin" data-studio-val="${c}"></div>
+          `).join('')}
+        </div>
+
+        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">لون الشعر أو الحجاب:</label>
+        <div class="swatch-row">
+          ${HAIR_COLORS.map(c => `
+            <div class="swatch-btn ${active.hair===c?'selected':''}" style="background:${c};" data-studio-field="hair" data-studio-val="${c}"></div>
+          `).join('')}
+        </div>
+
+        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">لون الملابس:</label>
+        <div class="swatch-row">
+          ${OUTFIT_COLORS.map(c => `
+            <div class="swatch-btn ${active.outfit===c?'selected':''}" style="background:${c};" data-studio-field="outfit" data-studio-val="${c}"></div>
+          `).join('')}
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label style="font-size:0.84rem; font-weight:700;">الإكسسوارات:</label>
+            <select id="studioAccSelect">
+              <option value="none" ${active.accessory==='none'?'selected':''}>بدون</option>
+              <option value="glasses_beard" ${active.accessory==='glasses_beard'?'selected':''}>نظارات + لحية الزوج 🧔🏻‍♂️</option>
+              <option value="glasses" ${active.accessory==='glasses'?'selected':''}>نظارات أنيقة 👓</option>
+              <option value="beard" ${active.accessory==='beard'?'selected':''}>لحية وشارب 🧔</option>
+              <option value="flowers" ${active.accessory==='flowers'?'selected':''}>وردة جانبية 🌸</option>
+              <option value="crown" ${active.accessory==='crown'?'selected':''}>تاج ذهبي 👑</option>
+              <option value="bowtie" ${active.accessory==='bowtie'?'selected':''}>ربطة عنق 🎀</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:0.84rem; font-weight:700;">تعبير الوجه:</label>
+            <select id="studioMoodSelect">
+              <option value="love" ${active.mood==='love'?'selected':''}>عيون حب ❤️</option>
+              <option value="happy" ${active.mood==='happy'?'selected':''}>ابتسامة دافئة 😊</option>
+              <option value="laugh" ${active.mood==='laugh'?'selected':''}>ضحكة سعيدة 😄</option>
+              <option value="wink" ${active.mood==='wink'?'selected':''}>غمزة لطيفة 😉</option>
+              <option value="shy" ${active.mood==='shy'?'selected':''}>خجل رومانسي 🙈</option>
+              <option value="kiss" ${active.mood==='kiss'?'selected':''}>قبلة طائرة 😘</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:8px;">
+          <label style="font-size:0.84rem; font-weight:700;">📅 تاريخ زواجكما أو بداية قصتكما:</label>
+          <input type="date" id="studioAnnivInput" value="${state.anniversaryDate}">
+        </div>
+
+        <button type="button" class="btn btn-block" id="studioSaveDoneBtn">💖 حفظ والعودة لعالمنا</button>
+      </div>
+    `;
+  }
+
+  function bindSetupEvents() {
+    document.querySelectorAll('[data-select-actor]').forEach(el => {
+      el.addEventListener('click', function() {
+        const actor = this.getAttribute('data-select-actor');
+        if (actor === 'p1' || actor === 'p2') {
+          studioActivePlayer = actor;
+          renderScreen();
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-studio-field]').forEach(el => {
+      el.addEventListener('click', function() {
+        const field = this.getAttribute('data-studio-field');
+        const val = this.getAttribute('data-studio-val');
+        state[studioActivePlayer][field] = val;
+        saveState();
+        playSparkleChime();
+        renderScreen();
+      });
+    });
+
+    const nameInput = document.getElementById('studioNameInput');
+    if (nameInput) {
+      nameInput.addEventListener('input', function() {
+        const v = this.value.trim();
+        state[studioActivePlayer].name = v || (studioActivePlayer === 'p1' ? 'الزوج' : 'الزوجة');
+        saveState();
+        const labelEl = document.querySelector(`[data-select-actor="${studioActivePlayer}"] .avatar-name`);
+        if (labelEl) labelEl.textContent = state[studioActivePlayer].name;
+      });
+    }
+
+    const accSel = document.getElementById('studioAccSelect');
+    if (accSel) {
+      accSel.addEventListener('change', function() {
+        state[studioActivePlayer].accessory = this.value;
+        saveState();
+        playSparkleChime();
+        renderScreen();
+      });
+    }
+
+    const moodSel = document.getElementById('studioMoodSelect');
+    if (moodSel) {
+      moodSel.addEventListener('change', function() {
+        state[studioActivePlayer].mood = this.value;
+        saveState();
+        playSparkleChime();
+        renderScreen();
+      });
+    }
+
+    const annivInp = document.getElementById('studioAnnivInput');
+    if (annivInp) {
+      annivInp.addEventListener('change', function() {
+        updateAnniversaryDate(this.value);
+      });
+    }
+
+    const reactBtn = document.getElementById('studioPreviewReactBtn');
+    if (reactBtn) {
+      reactBtn.addEventListener('click', triggerCouplePreviewReaction);
+    }
+
+    const restoreBtn = document.getElementById('restorePhotoLookBtn');
+    if (restoreBtn) {
+      restoreBtn.addEventListener('click', restoreCouplePhotoLook);
+    }
+
+    const saveDoneBtn = document.getElementById('studioSaveDoneBtn');
+    if (saveDoneBtn) {
+      saveDoneBtn.addEventListener('click', startJourneyNow);
+    }
+  }
+
+  window.openStudioFor = function(who) {
+    studioActivePlayer = (who === 'p2') ? 'p2' : 'p1';
+    navigate('setup');
+  };
+
+  window.restoreCouplePhotoLook = function() {
+    state.p1.skin = defaultP1.skin;
+    state.p1.hair = defaultP1.hair;
+    state.p1.hairStyle = defaultP1.hairStyle;
+    state.p1.outfit = defaultP1.outfit;
+    state.p1.accessory = defaultP1.accessory;
+
+    state.p2.skin = defaultP2.skin;
+    state.p2.hair = defaultP2.hair;
+    state.p2.hairStyle = defaultP2.hairStyle;
+    state.p2.outfit = defaultP2.outfit;
+    state.p2.accessory = defaultP2.accessory;
+
+    saveState();
+    playSparkleChime();
+    showToast('✨ تمت استعادة إطلالتكما المطابقة للصورة!');
+    renderScreen();
+  };
+
+  window.triggerCouplePreviewReaction = function() {
+    const a1 = document.getElementById('studioAv1');
+    const a2 = document.getElementById('studioAv2');
+    if (a1) a1.classList.add('reacting');
+    if (a2) a2.classList.add('reacting');
+    burstAmbientHearts(16);
+    playSparkleChime();
+    showToast(`💖 ${state.p1.name} و ${state.p2.name} متناغمان بكل حب!`);
+    setTimeout(() => {
+      if (a1) a1.classList.remove('reacting');
+      if (a2) a2.classList.remove('reacting');
+    }, 550);
+  };
 
   // ==================== QUESTIONS & INTIMACY DATABASES ====================
   const QUESTIONS_DB = [
@@ -1782,7 +1972,7 @@
     const container = document.getElementById('screenContainer');
     switch (currentScreen) {
       case 'welcome': container.innerHTML = renderWelcome(); break;
-      case 'setup': container.innerHTML = renderSetup(); break;
+      case 'setup': container.innerHTML = renderSetup(); bindSetupEvents(); break;
       case 'map': container.innerHTML = renderMap(); break;
       case 'playWorld': container.innerHTML = renderPlayWorld(); break;
       case 'morphoGarden': container.innerHTML = renderMorphoGarden(); initMorphoGarden(); break;
@@ -1800,9 +1990,7 @@
       default: container.innerHTML = renderMap();
     }
   }
-  window.renderScreen = renderScreen;
 
-  // 1. WELCOME SCREEN
   function renderWelcome() {
     return `
       <div class="card" style="text-align:center; padding: 30px 18px;">
@@ -1813,181 +2001,18 @@
           عالمكما التفاعلي الخاص لتخفيف ضغوط الحياة، الضحك من القلب، الاستمتاع بموسيقى رومانسية هادئة، وبناء أجمل الذكريات والأحلام معاً.
         </p>
         <div style="display:flex; justify-content:center; gap:24px; margin-bottom:22px;">
-          <div>${renderAvatarSVG(state.p1, 90)}<div class="avatar-name">${escapeHtml(state.p1.name)}</div></div>
+          <div style="cursor:pointer;" onclick="openStudioFor('p1')">${renderAvatarSVG(state.p1, 90)}<div class="avatar-name">${escapeHtml(state.p1.name)}</div></div>
           <div style="align-self:center; font-size:1.8rem;">❤️</div>
-          <div>${renderAvatarSVG(state.p2, 90)}<div class="avatar-name">${escapeHtml(state.p2.name)}</div></div>
+          <div style="cursor:pointer;" onclick="openStudioFor('p2')">${renderAvatarSVG(state.p2, 90)}<div class="avatar-name">${escapeHtml(state.p2.name)}</div></div>
         </div>
         <div style="display:flex; flex-direction:column; gap:10px; max-width:340px; margin:0 auto;">
           <button type="button" class="btn btn-block" onclick="startJourneyNow()">✨ ابدأ رحلتنا معاً</button>
-          <button type="button" class="btn btn-soft btn-block" onclick="navigate('setup')">🎨 استوديو تخصيص الشخصيات</button>
+          <button type="button" class="btn btn-soft btn-block" onclick="openStudioFor('p1')">🎨 استوديو تخصيص الشخصيات</button>
         </div>
       </div>
     `;
   }
 
-  // 2. INTERACTIVE CHARACTER CUSTOMIZATION STUDIO
-  function renderSetup() {
-    const active = state[studioActivePlayer];
-    return `
-      <div class="card">
-        <h2 style="text-align:center;">🎨 استوديو الشخصيات التفاعلي</h2>
-
-        <!-- Live Interactive Couple Preview Stage -->
-        <div class="couple-stage" style="margin-top:10px;">
-          <div class="avatar-box" id="studioAv1" onclick="setStudioPlayer('p1')">
-            ${renderAvatarSVG(state.p1, 92)}
-            <div class="avatar-name">${escapeHtml(state.p1.name)}</div>
-            <span style="font-size:0.72rem; color:var(--burgundy); font-weight:700;">${studioActivePlayer==='p1'?'قيد التعديل ✏️':'اضغط للتعديل'}</span>
-          </div>
-          <div style="text-align:center;">
-            <button type="button" class="pulse-heart-btn" onclick="triggerCouplePreviewReaction()" title="معاينة التفاعل">💞</button>
-            <div style="font-size:0.75rem; font-weight:700; color:var(--burgundy);">اضغط للتفاعل</div>
-          </div>
-          <div class="avatar-box" id="studioAv2" onclick="setStudioPlayer('p2')">
-            ${renderAvatarSVG(state.p2, 92)}
-            <div class="avatar-name">${escapeHtml(state.p2.name)}</div>
-            <span style="font-size:0.72rem; color:var(--burgundy); font-weight:700;">${studioActivePlayer==='p2'?'قيد التعديل ✏️':'اضغط للتعديل'}</span>
-          </div>
-        </div>
-
-        <div style="text-align:center; margin-bottom:12px;">
-          <button type="button" class="btn-soft" style="padding:6px 14px; border-radius:14px; font-size:0.82rem; font-weight:700; cursor:pointer;" onclick="restoreCouplePhotoLook()">✨ استعادة إطلالتنا المطابقة للصورة</button>
-        </div>
-
-        <!-- Tabs -->
-        <div class="studio-tabs">
-          <button type="button" class="studio-tab ${studioActivePlayer==='p1'?'active':''}" onclick="setStudioPlayer('p1')">🧔🏻‍♂️ تخصيص ${escapeHtml(state.p1.name)}</button>
-          <button type="button" class="studio-tab ${studioActivePlayer==='p2'?'active':''}" onclick="setStudioPlayer('p2')">👩‍🦰 تخصيص ${escapeHtml(state.p2.name)}</button>
-        </div>
-
-        <label style="font-size:0.84rem; font-weight:700;">الاسم:</label>
-        <input type="text" id="studioNameInput" value="${escapeHtml(active.name)}" onchange="updatePlayerField('${studioActivePlayer}','name',this.value)">
-
-        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">اختر التسريحة أو الحجاب (13 خياراً):</label>
-        <div class="hair-grid">
-          ${HAIR_STYLES.map(h => `
-            <div class="hair-option ${active.hairStyle===h.id?'selected':''}" onclick="updatePlayerField('${studioActivePlayer}','hairStyle','${h.id}')">
-              ${h.label}
-            </div>
-          `).join('')}
-        </div>
-
-        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">لون البشرة:</label>
-        <div class="swatch-row">
-          ${SKIN_COLORS.map(c => `
-            <div class="swatch-btn ${active.skin===c?'selected':''}" style="background:${c};" onclick="updatePlayerField('${studioActivePlayer}','skin','${c}')"></div>
-          `).join('')}
-        </div>
-
-        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">لون الشعر أو الحجاب:</label>
-        <div class="swatch-row">
-          ${HAIR_COLORS.map(c => `
-            <div class="swatch-btn ${active.hair===c?'selected':''}" style="background:${c};" onclick="updatePlayerField('${studioActivePlayer}','hair','${c}')"></div>
-          `).join('')}
-        </div>
-
-        <label style="font-size:0.84rem; font-weight:700; display:block; margin-bottom:6px;">لون الملابس:</label>
-        <div class="swatch-row">
-          ${OUTFIT_COLORS.map(c => `
-            <div class="swatch-btn ${active.outfit===c?'selected':''}" style="background:${c};" onclick="updatePlayerField('${studioActivePlayer}','outfit','${c}')"></div>
-          `).join('')}
-        </div>
-
-        <div class="grid-2">
-          <div>
-            <label style="font-size:0.84rem; font-weight:700;">الإكسسوارات:</label>
-            <select onchange="updatePlayerField('${studioActivePlayer}','accessory',this.value)">
-              <option value="none" ${active.accessory==='none'?'selected':''}>بدون</option>
-              <option value="glasses_beard" ${active.accessory==='glasses_beard'?'selected':''}>نظارات + لحية الزوج 🧔🏻‍♂️</option>
-              <option value="glasses" ${active.accessory==='glasses'?'selected':''}>نظارات أنيقة 👓</option>
-              <option value="beard" ${active.accessory==='beard'?'selected':''}>لحية وشارب 🧔</option>
-              <option value="flowers" ${active.accessory==='flowers'?'selected':''}>وردة جانبية 🌸</option>
-              <option value="crown" ${active.accessory==='crown'?'selected':''}>تاج ذهبي 👑</option>
-              <option value="bowtie" ${active.accessory==='bowtie'?'selected':''}>ربطة عنق 🎀</option>
-            </select>
-          </div>
-          <div>
-            <label style="font-size:0.84rem; font-weight:700;">تعبير الوجه:</label>
-            <select onchange="updatePlayerField('${studioActivePlayer}','mood',this.value)">
-              <option value="love" ${active.mood==='love'?'selected':''}>عيون حب ❤️</option>
-              <option value="happy" ${active.mood==='happy'?'selected':''}>ابتسامة دافئة 😊</option>
-              <option value="laugh" ${active.mood==='laugh'?'selected':''}>ضحكة سعيدة 😄</option>
-              <option value="wink" ${active.mood==='wink'?'selected':''}>غمزة لطيفة 😉</option>
-              <option value="shy" ${active.mood==='shy'?'selected':''}>خجل رومانسي 🙈</option>
-              <option value="kiss" ${active.mood==='kiss'?'selected':''}>قبلة طائرة 😘</option>
-            </select>
-          </div>
-        </div>
-
-        <div style="margin-top:8px;">
-          <label style="font-size:0.84rem; font-weight:700;">📅 تاريخ زواجكما أو بداية قصتكما:</label>
-          <input type="date" value="${state.anniversaryDate}" onchange="updateAnniversaryDate(this.value)">
-        </div>
-
-        <button type="button" class="btn btn-block" onclick="saveStudioAndReturn()">💖 حفظ والعودة لعالمنا</button>
-      </div>
-    `;
-  }
-
-  window.restoreCouplePhotoLook = function() {
-    state.p1.skin = defaultP1.skin;
-    state.p1.hair = defaultP1.hair;
-    state.p1.hairStyle = defaultP1.hairStyle;
-    state.p1.outfit = defaultP1.outfit;
-    state.p1.accessory = defaultP1.accessory;
-
-    state.p2.skin = defaultP2.skin;
-    state.p2.hair = defaultP2.hair;
-    state.p2.hairStyle = defaultP2.hairStyle;
-    state.p2.outfit = defaultP2.outfit;
-    state.p2.accessory = defaultP2.accessory;
-
-    saveState();
-    playSparkleChime();
-    showToast('✨ تمت استعادة إطلالتكما المطابقة للصورة!');
-    renderScreen();
-  };
-
-  window.saveStudioAndReturn = function() {
-    const nameEl = document.getElementById('studioNameInput');
-    if (nameEl && nameEl.value.trim()) {
-      state[studioActivePlayer].name = nameEl.value.trim();
-    }
-    saveState();
-    playSparkleChime();
-    showToast('تم حفظ تخصيص الشخصيات بنجاح 💖');
-    startJourneyNow();
-  };
-
-  window.updatePlayerField = function(who, key, val) {
-    if (!state[who]) return;
-    if (key === 'name') {
-      const cleaned = String(val || '').trim();
-      if (!cleaned) return;
-      state[who][key] = cleaned;
-    } else {
-      state[who][key] = val;
-    }
-    saveState();
-    playSparkleChime();
-    renderScreen();
-  };
-
-  window.triggerCouplePreviewReaction = function() {
-    const a1 = document.getElementById('studioAv1');
-    const a2 = document.getElementById('studioAv2');
-    if (a1) a1.classList.add('reacting');
-    if (a2) a2.classList.add('reacting');
-    burstAmbientHearts(16);
-    playSparkleChime();
-    showToast(`💖 ${state.p1.name} و ${state.p2.name} متناغمان بكل حب!`);
-    setTimeout(() => {
-      if (a1) a1.classList.remove('reacting');
-      if (a2) a2.classList.remove('reacting');
-    }, 550);
-  };
-
-  // 3. MAIN WORLD MAP
   const WHISPERS = [
     '«الحب ليس أن ننظر إلى بعضنا، بل أن ننظر معاً في اتجاه واحد.» ✨',
     '«دقيقة من الضحك الصادق معك تمحو تعب أسبوع كامل.» 💖',
@@ -2000,7 +2025,6 @@
     return `
       <div class="whisper-banner">${whisper}</div>
 
-      <!-- Couple Stage & Instant Love Pulse -->
       <div class="couple-stage">
         <div class="avatar-box" onclick="openStudioFor('p1')">
           ${renderAvatarSVG(state.p1, 78)}
@@ -2020,7 +2044,6 @@
         </div>
       </div>
 
-      <!-- Quick Romantic & Interactive Tools -->
       <div class="quick-tools">
         <div class="tool-tile" onclick="navigate('morphoGarden')">
           <span class="emoji">🦋</span>
@@ -2093,7 +2116,6 @@
     `;
   }
 
-  // 4. DEDICATED MORPHO BUTTERFLY GARDEN SCREEN
   function renderMorphoGarden() {
     return `
       <div class="card" style="text-align:center;">
@@ -2111,7 +2133,6 @@
     `;
   }
 
-  // 5. LOVE DAYS COUNTER (FIXED IMMEDIATE DATE UPDATE)
   function renderLoveCounter() {
     const days = calculateLoveDays(state.anniversaryDate);
     const weeks = Math.floor(days / 7);
@@ -2156,7 +2177,7 @@
     }
   };
 
-  // ==================== PASS & PLAY ENGINE (WORLDS 1, 2, 4Q, 5) ====================
+  // ==================== PASS & PLAY ENGINE ====================
   let playSession = {
     world: 1,
     levelFilter: 'ALL',
@@ -2463,7 +2484,7 @@
     }
   };
 
-  // ==================== WORLD 6: INTIMACY & CONNECTION (بين أحضاننا) ====================
+  // ==================== WORLD 6: INTIMACY & CONNECTION ====================
   let intimacySession = {
     section: 'ALL',
     index: 0,
