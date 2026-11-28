@@ -1012,6 +1012,8 @@
     if (Array.isArray(remoteData.customQA)) state.customQA = remoteData.customQA;
     if (Array.isArray(remoteData.checkins)) state.checkins = remoteData.checkins;
     if (remoteData.loveLang) state.loveLang = Object.assign({}, state.loveLang, remoteData.loveLang);
+    if (remoteData.kmLive && (!state.kmLive || (remoteData.kmLive.t || 0) >= (state.kmLive.t || 0))) state.kmLive = remoteData.kmLive;
+    if (remoteData.challenge) state.challenge = remoteData.challenge;
     if (remoteData.dtLive && (!state.dtLive || (remoteData.dtLive.t || 0) >= (state.dtLive.t || 0))) state.dtLive = remoteData.dtLive;
     if (Array.isArray(remoteData.customQuestions)) state.customQuestions = remoteData.customQuestions;
     if (Array.isArray(remoteData.completedMissions)) state.completedMissions = remoteData.completedMissions;
@@ -1198,39 +1200,40 @@
     return `${base}/beynatna_rooms/${encodeURIComponent(room)}.json`;
   }
 
+  let fbReadyRoom = null;
+  function fbRoomNow() { return sanitizeRoomCode(state.syncRoomCode || 'ourhome'); }
+
   function pushToFirebaseCloud() {
     const url = getFirebaseEndpoint();
-    if (!url) return;
+    if (!url || fbReadyRoom !== fbRoomNow()) return;
     fetch(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        updatedAt: state.updatedAt,
-        payload: getSyncablePayload()
-      })
+      body: JSON.stringify({ updatedAt: state.updatedAt, payload: getSyncablePayload() })
     }).catch(() => {});
   }
 
   window.pullFromFirebaseCloud = function(silent = false) {
     const url = getFirebaseEndpoint();
-    if (!url) {
-      if (!silent) showToast('أدخل رابط Firebase أولاً لحفظ السحابة');
-      return;
-    }
+    if (!url) { if (!silent) showToast('أدخل رابط Firebase أولاً لحفظ السحابة'); return; }
+    const room = fbRoomNow();
     fetch(url)
-      .then(r => r.json())
-      .then(data => {
-        if (data && data.payload && (data.updatedAt || 0) > (state.updatedAt || 0)) {
-          state.updatedAt = data.updatedAt;
+      .then(r => r.json().then(d => ({ ok: r.ok, d })))
+      .then(({ ok, d: data }) => {
+        if (!ok || (data && data.error)) { if (!silent) showToast('Firebase رفض الاتصال: عدّل Rules حسب الخطوات، أو الرابط غير صحيح'); return; }
+        const first = fbReadyRoom !== room;
+        if (data && data.payload && (first || (data.updatedAt || 0) > (state.updatedAt || 0))) {
+          fbReadyRoom = room;
+          state.updatedAt = data.updatedAt || Date.now();
           applyIncomingSyncedState(data.payload, 'السحابة المشتركة ☁️');
-        } else if (!silent) {
+          if (!silent || first) showToast('☁️ تم تحميل بياناتكما من السحابة');
+        } else {
+          fbReadyRoom = room;
           pushToFirebaseCloud();
-          showToast('☁️ بياناتكما محدثة بالكامل على السحابة!');
+          if (!silent) showToast('☁️ بياناتكما محدثة بالكامل على السحابة!');
         }
       })
-      .catch(() => {
-        if (!silent) showToast('تعذر الوصول لرابط Firebase، تأكد من صلاحيات القراءة/الكتابة');
-      });
+      .catch(() => { if (!silent) showToast('تعذر الوصول لرابط Firebase، تأكد من الرابط والإنترنت'); });
   };
 
   function startFirebaseAutoPoll() {
@@ -1296,6 +1299,7 @@
     return `
       <div class="card">
         <h2 style="text-align:center;">🔄 مزامنة الجهازين (أنت وزوجتك)</h2>
+        <div style="text-align:center;font-size:0.72rem;opacity:0.65;margin-bottom:6px;">رقم النسخة: v3-1128</div>
         <p style="text-align:center; font-size:0.86rem; color:var(--text-muted); margin-bottom:12px;">
           اربط هاتفك بهاتف شريكك لتتحدث الشخصيات، الذكريات، النجوم، وبيت الأحلام تلقائياً!
         </p>
@@ -1317,8 +1321,8 @@
 
         <label style="font-size:0.84rem; font-weight:700;">أنا أستخدم هذا الهاتف بصفتي:</label>
         <div class="studio-tabs">
-          <button type="button" class="studio-tab ${isP1?'active':''}" onclick="state.syncRole='p1'; saveState(true); renderScreen();">🧔🏻‍♂️ ${escapeHtml(state.p1.name)} (الزوج)</button>
-          <button type="button" class="studio-tab ${!isP1?'active':''}" onclick="state.syncRole='p2'; saveState(true); renderScreen();">👩‍🦰 ${escapeHtml(state.p2.name)} (الزوجة)</button>
+          <button type="button" class="studio-tab ${isP1?'active':''}" onclick="setSyncRole('p1')">🧔🏻‍♂️ ${escapeHtml(state.p1.name)} (الزوج)</button>
+          <button type="button" class="studio-tab ${!isP1?'active':''}" onclick="setSyncRole('p2')">👩‍🦰 ${escapeHtml(state.p2.name)} (الزوجة)</button>
         </div>
 
         <label style="font-size:0.84rem; font-weight:700;">🔑 كود الغرفة المشترك بينكما (مثال: love2026):</label>
@@ -1357,8 +1361,8 @@
     const val = (document.getElementById('fbUrlInput').value || '').trim();
     state.firebaseDbUrl = val;
     saveState(true);
+    fbReadyRoom = null;
     if (val) {
-      pushToFirebaseCloud();
       startFirebaseAutoPoll();
       showToast('☁️ تم تفعيل المزامنة السحابية بنجاح!');
     } else {
@@ -1773,129 +1777,71 @@
 
   function initMorphoGarden() {
     cancelAnimationFrame(gardenAnimId);
-    const gc = document.getElementById('morphoGardenCanvas');
-    if (!gc) return;
-    const rect = gc.getBoundingClientRect();
-    gc.width = rect.width || 340;
-    gc.height = 300;
-    const gctx = gc.getContext('2d');
-
-    gardenButterflies = [];
-    gardenSparkles = [];
-    for (let i = 0; i < 8; i++) {
-      gardenButterflies.push({
-        x: 40 + Math.random() * (gc.width - 80),
-        y: 40 + Math.random() * (gc.height - 80),
-        vx: (Math.random() - 0.5) * 2.2,
-        vy: (Math.random() - 0.5) * 1.8,
-        phase: Math.random() * Math.PI * 2,
-        size: 16 + Math.random() * 6
-      });
-    }
-
-    gc.onclick = function(e) {
+    const gc = document.getElementById('morphoGardenCanvas'); if (!gc) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(280, Math.floor(gc.getBoundingClientRect().width || 340)), H = 320;
+    gc._W = W; gc._H = H;
+    gc.style.width = '100%'; gc.style.height = H + 'px'; gc.style.touchAction = 'manipulation';
+    gc.width = W * dpr; gc.height = H * dpr;
+    const g = gc.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const mk = (x, y, v) => ({ x, y, vx: (Math.random() - 0.5) * v, vy: (Math.random() - 0.5) * v * 0.8, phase: Math.random() * 6.28, size: 16 + Math.random() * 6, cd: 0 });
+    gardenButterflies = []; gardenSparkles = [];
+    for (let i = 0; i < 8; i++) gardenButterflies.push(mk(40 + Math.random() * (W - 80), 40 + Math.random() * (H - 140), 2.2));
+    const flowers = [];
+    for (let i = 0; i < 9; i++) flowers.push({ x: 20 + (W - 40) * i / 8 + (Math.random() - 0.5) * 16, h: 22 + Math.random() * 26, c: ['#F48FB1', '#CE93D8', '#FFF59D', '#FFAB91'][i % 4], ph: Math.random() * 6 });
+    gc.onpointerdown = function(e) {
+      e.preventDefault();
       const r = gc.getBoundingClientRect();
-      const mx = e.clientX - r.left;
-      const my = e.clientY - r.top;
-      let hit = false;
+      const mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height;
+      let hit = false; const now = Date.now();
       gardenButterflies.forEach(b => {
-        if (Math.hypot(b.x - mx, b.y - my) < 46) {
-          b.vx = (Math.random() - 0.5) * 5;
-          b.vy = -2.8 - Math.random() * 1.5;
-          hit = true;
+        if (Math.hypot(b.x - mx, b.y - my) < 48) {
+          b.vx = (Math.random() - 0.5) * 5; b.vy = -2.8 - Math.random() * 1.5;
+          if (now - b.cd > 700) { b.cd = now; hit = true; }
         }
       });
-
-      for (let i = 0; i < 12; i++) {
-        const a = (Math.PI * 2 * i) / 12;
-        gardenSparkles.push({
-          x: mx, y: my,
-          vx: Math.cos(a) * (1.5 + Math.random() * 2),
-          vy: Math.sin(a) * (1.5 + Math.random() * 2),
-          alpha: 1
-        });
-      }
-
+      for (let i = 0; i < 12; i++) { const an = Math.PI * 2 * i / 12; gardenSparkles.push({ x: mx, y: my, vx: Math.cos(an) * (1.5 + Math.random() * 2), vy: Math.sin(an) * (1.5 + Math.random() * 2), alpha: 1 }); }
       if (hit) {
-        state.morphoCount = (state.morphoCount || 0) + 1;
-        state.stars = (state.stars || 0) + 1;
-        saveState();
-        playSparkleChime();
-        const cntEl = document.getElementById('gardenCountText');
-        if (cntEl) cntEl.textContent = state.morphoCount;
+        state.morphoCount = (state.morphoCount || 0) + 1; state.stars = (state.stars || 0) + 1;
+        saveState(); playSparkleChime();
+        const c = document.getElementById('gardenCountText'); if (c) c.textContent = state.morphoCount;
         showToast('🦋✨ لمست فراشة مورفو الزرقاء! +1 نجمة حب');
       }
     };
-
-    function renderGardenFrame() {
-      if (!document.getElementById('morphoGardenCanvas')) return;
-      gctx.clearRect(0, 0, gc.width, gc.height);
-
-      gctx.fillStyle = 'rgba(255,255,255,0.28)';
-      gctx.beginPath();
-      gctx.arc(gc.width * 0.2, 45, 36, 0, Math.PI * 2);
-      gctx.fill();
-
-      gardenButterflies.forEach(b => {
-        b.phase += 0.18;
-        b.x += b.vx + Math.sin(b.phase * 0.25) * 0.6;
-        b.y += b.vy + Math.cos(b.phase * 0.2) * 0.4;
-
-        if (b.x < 24) { b.x = 24; b.vx = Math.abs(b.vx); }
-        if (b.x > gc.width - 24) { b.x = gc.width - 24; b.vx = -Math.abs(b.vx); }
-        if (b.y < 24) { b.y = 24; b.vy = Math.abs(b.vy) * 0.7; }
-        if (b.y > gc.height - 24) { b.y = gc.height - 24; b.vy = -Math.abs(b.vy) * 0.7; }
-
-        const flap = Math.abs(Math.cos(b.phase));
-        const s = b.size;
-        gctx.save();
-        gctx.translate(b.x, b.y);
-        gctx.rotate(Math.sin(b.phase * 0.15) * 0.25);
-
-        const grad = gctx.createRadialGradient(0, 0, 2, 0, 0, s * 1.4);
-        grad.addColorStop(0, '#CAF0F8');
-        grad.addColorStop(0.5, '#00B4D8');
-        grad.addColorStop(0.88, '#0077B6');
-        grad.addColorStop(1, '#03045E');
-
-        gctx.fillStyle = grad;
-        gctx.shadowColor = 'rgba(0, 180, 216, 0.6)';
-        gctx.shadowBlur = 10;
-
-        gctx.beginPath();
-        gctx.ellipse(-s * 0.55 * flap, -s * 0.2, s * 0.75 * flap + 2, s * 0.58, -0.35, 0, Math.PI * 2);
-        gctx.ellipse(-s * 0.45 * flap, s * 0.35, s * 0.52 * flap + 2, s * 0.42, 0.3, 0, Math.PI * 2);
-        gctx.fill();
-
-        gctx.beginPath();
-        gctx.ellipse(s * 0.55 * flap, -s * 0.2, s * 0.75 * flap + 2, s * 0.58, 0.35, 0, Math.PI * 2);
-        gctx.ellipse(s * 0.45 * flap, s * 0.35, s * 0.52 * flap + 2, s * 0.42, -0.3, 0, Math.PI * 2);
-        gctx.fill();
-
-        gctx.shadowBlur = 0;
-        gctx.fillStyle = '#1E122B';
-        gctx.fillRect(-1.5, -s * 0.45, 3, s * 0.9);
-        gctx.restore();
+    let t = 0;
+    function frame() {
+      if (!document.getElementById('morphoGardenCanvas') || document.getElementById('morphoGardenCanvas') !== gc) return;
+      t += 0.03;
+      const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#E1F5FE'); sky.addColorStop(0.7, '#F3E5F5'); sky.addColorStop(1, '#C8E6C9');
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,248,200,0.75)'; g.beginPath(); g.arc(W * 0.8, 46, 30, 0, 6.29); g.fill();
+      flowers.forEach(f => {
+        const sw = Math.sin(t + f.ph) * 3;
+        g.strokeStyle = '#66BB6A'; g.lineWidth = 3; g.beginPath(); g.moveTo(f.x, H); g.quadraticCurveTo(f.x + sw, H - f.h / 2, f.x + sw, H - f.h); g.stroke();
+        g.fillStyle = f.c; for (let k = 0; k < 5; k++) { const an = k * 1.257; g.beginPath(); g.arc(f.x + sw + Math.cos(an) * 6, H - f.h + Math.sin(an) * 6, 5, 0, 6.29); g.fill(); }
+        g.fillStyle = '#FFD54F'; g.beginPath(); g.arc(f.x + sw, H - f.h, 3.5, 0, 6.29); g.fill();
       });
-
+      gardenButterflies.forEach(b => {
+        b.phase += 0.18; b.vx *= 0.992; b.vy *= 0.992;
+        if (Math.hypot(b.vx, b.vy) < 0.7) { b.vx += (Math.random() - 0.5) * 0.35; b.vy += (Math.random() - 0.5) * 0.3; }
+        b.x += b.vx + Math.sin(b.phase * 0.25) * 0.6; b.y += b.vy + Math.cos(b.phase * 0.2) * 0.4;
+        if (b.x < 24) { b.x = 24; b.vx = Math.abs(b.vx); } if (b.x > W - 24) { b.x = W - 24; b.vx = -Math.abs(b.vx); }
+        if (b.y < 24) { b.y = 24; b.vy = Math.abs(b.vy) * 0.7; } if (b.y > H - 50) { b.y = H - 50; b.vy = -Math.abs(b.vy) * 0.7; }
+        const flap = 0.25 + 0.75 * Math.abs(Math.cos(b.phase)), s = b.size;
+        g.save(); g.translate(b.x, b.y); g.rotate(Math.sin(b.phase * 0.15) * 0.25);
+        const gr = g.createRadialGradient(0, 0, 2, 0, 0, s * 1.4); gr.addColorStop(0, '#CAF0F8'); gr.addColorStop(0.5, '#00B4D8'); gr.addColorStop(0.88, '#0077B6'); gr.addColorStop(1, '#03045E');
+        g.fillStyle = gr; g.shadowColor = 'rgba(0,180,216,0.6)'; g.shadowBlur = 10;
+        [-1, 1].forEach(d => { g.beginPath(); g.ellipse(d * s * 0.55 * flap, -s * 0.2, s * 0.75 * flap + 2, s * 0.58, d * 0.35, 0, 6.29); g.ellipse(d * s * 0.45 * flap, s * 0.35, s * 0.52 * flap + 2, s * 0.42, -d * 0.3, 0, 6.29); g.fill(); });
+        g.shadowBlur = 0; g.fillStyle = '#1E122B'; g.fillRect(-1.5, -s * 0.45, 3, s * 0.9); g.restore();
+      });
       for (let i = gardenSparkles.length - 1; i >= 0; i--) {
-        const sp = gardenSparkles[i];
-        sp.x += sp.vx;
-        sp.y += sp.vy;
-        sp.alpha -= 0.03;
+        const sp = gardenSparkles[i]; sp.x += sp.vx; sp.y += sp.vy; sp.alpha -= 0.03;
         if (sp.alpha <= 0) { gardenSparkles.splice(i, 1); continue; }
-        gctx.save();
-        gctx.globalAlpha = sp.alpha;
-        gctx.fillStyle = '#00B4D8';
-        gctx.beginPath();
-        gctx.arc(sp.x, sp.y, 3.5, 0, Math.PI * 2);
-        gctx.fill();
-        gctx.restore();
+        g.save(); g.globalAlpha = sp.alpha; g.fillStyle = '#00B4D8'; g.beginPath(); g.arc(sp.x, sp.y, 3.5, 0, 6.29); g.fill(); g.restore();
       }
-
-      gardenAnimId = requestAnimationFrame(renderGardenFrame);
+      gardenAnimId = requestAnimationFrame(frame);
     }
-    renderGardenFrame();
+    frame();
   }
 
   window.releaseMoreGardenMorphos = function() {
@@ -1903,8 +1849,9 @@
     if (!gc) return;
     for (let i = 0; i < 5; i++) {
       gardenButterflies.push({
-        x: gc.width * 0.5,
-        y: gc.height * 0.5,
+        cd: 0,
+        x: (gc._W || 340) * 0.5,
+        y: (gc._H || 320) * 0.5,
         vx: (Math.random() - 0.5) * 3.5,
         vy: (Math.random() - 0.5) * 3.5,
         phase: Math.random() * Math.PI * 2,
@@ -2447,6 +2394,7 @@
       case 'dateGen': container.innerHTML = renderDateGen(); break;
       case 'gratitude': container.innerHTML = renderGratitude(); break;
       case 'achievements': container.innerHTML = renderAchievements(); break;
+      case 'games': container.innerHTML = renderGames(); break;
       case 'deepTalk': container.innerHTML = renderDeepTalk(); break;
       case 'loveLang': container.innerHTML = renderLoveLang(); break;
       case 'checkin': container.innerHTML = renderCheckin(); break;
@@ -2533,6 +2481,7 @@
       </div>
 
       <div class="quick-tools">
+        <div class="tool-tile" onclick="openGames()" style="background:linear-gradient(135deg,#FFF3E0,#FCE4EC);"><span class="emoji">🎮</span><div class="title">ركن الألعاب</div><div class="sub">خمّن إجابتي، أفكار مواعيد، تحدي 7 أيام، نرد</div></div>
         <div class="tool-tile" onclick="navigate('deepTalk')" style="background:linear-gradient(135deg,#FCE4EC,#F3E5F5);"><span class="emoji">💬</span><div class="title">حوار القلبين</div><div class="sub">أسئلة بالتناوب، من جهاز أو جهازين</div></div>
         <div class="tool-tile" onclick="navigate('loveLang')"><span class="emoji">💞</span><div class="title">لغات الحب</div><div class="sub">اكتشفا كيف يشعر كل منكما بالحب</div></div>
         <div class="tool-tile" onclick="navigate('checkin')"><span class="emoji">📈</span><div class="title">ميزان الأسبوع</div><div class="sub">جلسة صراحة قصيرة كل أسبوع</div></div>
@@ -2986,7 +2935,14 @@
 
   function renderIntimacy() {
     const pool = getIntimacyPool();
-    const card = pool[intimacySession.index % Math.max(1, pool.length)] || INTIMACY_CARDS[0];
+    state.seenIntim = state.seenIntim || [];
+    let card = pool.find(c => (c.id || c.q) === intimacySession.cardId);
+    if (!card) {
+      let fresh = pool.filter(c => !state.seenIntim.includes(c.id || c.q));
+      if (!fresh.length) { state.seenIntim = state.seenIntim.filter(k => !pool.some(c => (c.id || c.q) === k)); fresh = pool; }
+      card = fresh[Math.floor(Math.random() * fresh.length)] || INTIMACY_CARDS[0];
+      intimacySession.cardId = card.id || card.q;
+    }
     const secObj = INTIMACY_SECTIONS.find(s => s.id === card.sec) || INTIMACY_SECTIONS[0];
 
     const sectionTabs = `
@@ -3097,6 +3053,7 @@
 
   window.setIntimacySec = function(sec) {
     intimacySession.section = sec;
+    intimacySession.cardId = null;
     intimacySession.index = 0;
     intimacySession.step = 'choose';
     renderScreen();
@@ -3130,6 +3087,8 @@
   };
 
   window.nextIntimacyCard = function() {
+    if (intimacySession.cardId) { state.seenIntim = state.seenIntim || []; if (!state.seenIntim.includes(intimacySession.cardId)) state.seenIntim.push(intimacySession.cardId); saveState(); }
+    intimacySession.cardId = null;
     intimacySession.index++;
     intimacySession.step = 'choose';
     intimacySession.p1Ans = '';
@@ -3236,7 +3195,7 @@
     if (disc) disc.style.transform = `rotate(${wheelDeg}deg)`;
     playSparkleChime();
     setTimeout(() => {
-      wheelResult = WHEEL_PRIZES[Math.floor(Math.random() * WHEEL_PRIZES.length)];
+      wheelResult = pickFresh('wheel', WHEEL_PRIZES);
       const el = document.getElementById('wheelResultText');
       if (el) el.textContent = wheelResult;
       burstAmbientHearts(14);
@@ -3245,7 +3204,7 @@
 
   window.drawTOD = function(type) {
     const arr = type === 'truth' ? TRUTHS : DARES;
-    todCard = arr[Math.floor(Math.random() * arr.length)];
+    todCard = pickFresh(type === 'truth' ? 'truth' : 'dare', arr);
     playSparkleChime();
     renderScreen();
   };
@@ -3329,22 +3288,36 @@
     `;
   }
 
+  let gratCur = null;
+  window.drawGratitude = function() {
+    const n = state.gratitudeNotes || [];
+    gratCur = n.length ? pickFresh('grat', n) : null; playSparkleChime(); renderScreen();
+  };
+  window.delGratitude = function(i) {
+    if (!confirm('حذف هذه العبارة من الجرة؟')) return;
+    state.gratitudeNotes.splice(i, 1); gratCur = null; saveState(); renderScreen();
+  };
   function renderGratitude() {
-    const note = state.gratitudeNotes[Math.floor(Math.random() * state.gratitudeNotes.length)];
+    state.gratitudeNotes = state.gratitudeNotes || [];
+    const n = state.gratitudeNotes;
+    if (!gratCur || !n.includes(gratCur)) gratCur = n.length ? n[Math.floor(Math.random() * n.length)] : null;
+    const list = n.map((t, i) => ({ t, i })).slice(-8).reverse().map(o => `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;background:#FFF8F0;padding:8px 12px;border-radius:12px;margin-bottom:6px;font-size:0.86rem;"><span>${escapeHtml(o.t)}</span><button type="button" onclick="delGratitude(${o.i})" style="border:none;background:none;cursor:pointer;font-size:1rem;" aria-label="حذف">✕</button></div>`).join('');
     return `
       <div class="card" style="text-align:center;">
         <h2>🫙 جرة الامتنان والمجاملات اليومية</h2>
         <div style="background:linear-gradient(135deg,#FCE4EC,#E1BEE7); padding:22px; border-radius:20px; margin:14px 0; font-size:1.08rem; font-weight:800; color:var(--burgundy);">
-          «${escapeHtml(note)}»
+          ${gratCur ? '«' + escapeHtml(gratCur) + '»' : 'الجرة فارغة، أضف أول عبارة امتنان 💗'}
         </div>
-        <button type="button" class="btn" onclick="playSparkleChime(); renderScreen();">✨ اسحب رسالة حب أخرى</button>
+        <button type="button" class="btn" onclick="drawGratitude()">✨ اسحب رسالة حب أخرى</button>
+        <p style="font-size:0.8rem;margin-top:6px;">في الجرة ${n.length} عبارة</p>
         <div style="margin-top:16px; text-align:right;">
           <label style="font-size:0.84rem; font-weight:700;">أضف عبارة امتنان جديدة للجرة:</label>
           <div style="display:flex; gap:8px; margin-top:6px;">
-            <input type="text" id="newGratInput" placeholder="اكتب شيئاً تحبه في شريكك..." style="margin-bottom:0;">
+            <input type="text" id="newGratInput" placeholder="اكتب شيئاً تحبه في شريكك..." style="margin-bottom:0;" onkeydown="if(event.key==='Enter'){addGratitude();}">
             <button type="button" class="btn" onclick="addGratitude()">حفظ</button>
           </div>
         </div>
+        ${list ? `<div style="margin-top:14px;text-align:right;"><div style="font-weight:700;font-size:0.84rem;margin-bottom:6px;">آخر ما أُضيف:</div>${list}</div>` : ''}
       </div>
     `;
   }
@@ -3352,12 +3325,10 @@
   window.addGratitude = function() {
     const inp = document.getElementById('newGratInput');
     const txt = (inp.value || '').trim();
-    if (!txt) return;
-    state.gratitudeNotes.push(txt);
-    saveState();
-    inp.value = '';
-    showToast('أُضيفت رسالتك إلى جرة الامتنان 💖');
-    renderScreen();
+    if (!txt) { showToast('اكتب العبارة أولاً 💗'); return; }
+    state.gratitudeNotes = state.gratitudeNotes || [];
+    if (!state.gratitudeNotes.includes(txt)) state.gratitudeNotes.push(txt);
+    gratCur = txt; saveState(); showToast('أُضيفت رسالتك إلى جرة الامتنان 💖'); renderScreen();
   };
 
   function renderLetters() {
@@ -3573,7 +3544,7 @@
   window.dtSetCat = function(c) { dtCat = c; renderScreen(); };
   window.dtNew = function() {
     const p = dtPool(); if (!p.length) { showToast('لا توجد أسئلة في هذا القسم بعد ✍️'); return; }
-    state.dtLive = { q: p[Math.floor(Math.random() * p.length)].q, a1: '', a2: '', t: Date.now() };
+    state.dtLive = { q: pickFresh('dt:' + dtCat, p.map(c => c.q)), a1: '', a2: '', t: Date.now() };
     dtWho = null; saveState(); renderScreen();
   };
   window.dtPick = function(w) { dtWho = w; renderScreen(); };
@@ -3701,6 +3672,84 @@
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   } catch (e) {}
 
+
+  INTIMACY_SECTIONS.push({ id: 'bold', name: 'صراحة جريئة', icon: '🔥' }, { id: 'fantasy', name: 'تجديد وخيال', icon: '🌙' });
+  ['ما الشيء الذي أفعله ويشعرك فوراً أنك مرغوب فيّ بشدة؟', 'متى تشعر بأقوى رغبة بي: صباحاً، مساءً، بعد يوم هادئ، أم بعد وقت جميل معاً؟', 'ما أكثر ما يشعل الحماس عندك قبل القرب: كلمات، لمسات، أجواء، أم شيء آخر؟', 'هل هناك شيء تتمنى أن أبادر به أكثر دون أن تطلب؟', 'كيف تحب أن أبدأ القرب: صراحة مباشرة، أم تلميحات وأجواء تمهّد؟', 'ما الشيء الذي يطفئ رغبتك فجأة ولا تحب أن أقع فيه؟', 'من منا تتمنى أن يبادر أكثر؟ وكيف نجعل المبادرة سهلة ومريحة بلا ضغط؟', 'ما الذي تحب أن أقوله لك في لحظات القرب، وما الذي تفضّل أن أسكت عنه؟', 'هل تحب الإضاءة الخافتة أم الضوء؟ وما الأجواء (عطر، موسيقى، حرارة الغرفة) التي تجعلك تسترخي أكثر؟', 'ما الذي تتمنى أن نتحدث عنه صراحة ولم نجد الجرأة له بعد؟', 'ما مدى رضاك عن مدة قربنا: تتمنى أطول، أقصر، أم أكثر هدوءاً وتمهيداً؟', 'ما الذي يجعلك تشعر بالراحة والأمان الكاملين لتكون على طبيعتك معي؟', 'أي لمسة أو حركة مني تحبها وأنا لا أعلم؟ دلّني بلطف.', 'ما الشيء الذي جرّبناه معاً وتتمنى أن نكرره، وما الذي لم يعجبك وتفضل أن نتجنبه؟', 'هل تشعر أنني أنتبه لراحتك أنت بقدر ما أنتبه لراحتي؟ وماذا تتمنى أن يزيد؟', 'كيف تحب أن نختم لحظات قرب: كلام هادئ، احتضان، نوم، أم شيء آخر؟', 'هل هناك شيء يخجلك لكن تتمنى أن أبادر لتخفيف هذا الحرج عنك؟', 'ما الذي تتمنى أن أتعلمه عن جسدك وراحتك دون أن تضطر للشرح كل مرة؟', 'ما الكلمة أو الإشارة التي نتفق عليها لنقول «توقف» أو «أحب هذا أكثر» دون إحراج؟', 'متى كانت أجمل لحظة قرب بيننا؟ وماذا جعلها مميزة؟'].forEach((q, i) => INTIMACY_CARDS.push({ id: 'in_b' + i, sec: 'bold', q }));
+  ['ما الأجواء الرومانسية التي تحلم بها ليلة خاصة بيننا (مكان، عشاء، ديكور)؟', 'لو خططنا لليلة مفاجأة خاصة بك فقط، ما أول ثلاثة أشياء تريدها فيها؟', 'ما الشيء الجديد، البسيط وغير المبتذل، الذي تتمنى أن نجرّبه لنجدّد الأجواء؟', 'هل هناك فكرة أو رغبة تتخيلها وتتمنى أن تشاركها معي في جو آمن بلا حكم؟ (لا إجبار على الجواب)', 'أي نوع من «التمهيد» (رسائل غزل، رقصة، تدليك، عشاء) يرفع حماسك أكثر؟', 'ما الحد الذي لا تريد أن نتجاوزه أبداً مهما كانت الأجواء؟ أريد أن أحترمه تماماً.', 'لنكتب كل منا ثلاث قوائم: «نعم أحب»، «ربما نجرب بحوار»، «لا أبداً»، ثم نقارنها. ما أول بند في قائمة «نعم» عندك؟', 'ما الذي يعيد لنا شرارة البدايات برأيك؟ وما الذي ينقصنا منها؟', 'لو تخلّصنا من التعب والأولاد ليوم واحد، كيف تريد أن نقضي أمسيتنا الخاصة؟', 'كيف نتحدث عن الجسد والرغبة بدون مقارنة بغيرنا وبدون جرح بعضنا؟', 'ما الرسالة الغزلية التي تتمنى أن تصلك مني خلال النهار؟', 'ما الشيء الذي تتمنى أن أراه فيك أكثر ولا تجرؤ أن تطلبه؟'].forEach((q, i) => INTIMACY_CARDS.push({ id: 'in_f' + i, sec: 'fantasy', q }));
+
+  // ==================== ADDED: GAMES HUB ====================
+  const KM_Q = ['ما أكلتي المفضلة؟','ما أكثر شيء يزعجني في الصباح؟','ما المكان الذي أحلم أن أسافر إليه؟','ما أغنيتي المفضلة هذه الأيام؟','ما أكثر شيء يخيفني؟','ما الهدية التي أتمناها؟','ما أول شيء أفعله عند الوصول للبيت؟','ما أكثر ما يضحكني؟','ما الذي يريحني حين أكون متعباً أو مضغوطاً؟','ما الشيء الصغير الذي يسعدني فعلاً؟','ما أكثر ذكرى جميلة بيننا بنظري؟','ما حلمي الذي لم أقله لأحد كثيراً؟','ما الذي أحب أن يقوله لي شريكي أكثر؟','لو عندي يوم حر كامل، ماذا أفعل؟','ما أكثر عادة عند شريكي أحبها؟'];
+  const DATE_IDEAS = [['free','نزهة مشي عند الغروب مع مسك اليد'],['free','ليلة أفلام في البيت مع فشار وبطانية'],['free','طبخ وجبة جديدة معاً من الصفر'],['free','سهرة سطح أو شرفة مع شاي وحديث بلا هواتف'],['free','ألبوم صور قديم: نتذكر أول سنة معاً'],['free','مسابقة أسئلة عن بعضنا والخاسر يدلّك الفائز'],['free','رسالة حب مكتوبة بخط اليد نتبادلها ونقرأها بصوت عالٍ'],['cheap','عشاء بسيط بمطعم لم نجربه من قبل'],['cheap','كوفي أو آيس كريم ومشوار بالسيارة بلا وجهة'],['cheap','سوق شعبي: كل واحد يشتري هدية صغيرة للآخر بمبلغ ثابت'],['cheap','زيارة حديقة أو نهر مع غداء بنكنك'],['cheap','لعبة بولينغ أو ألعاب فيديو ونتحدى بعض'],['cheap','ورشة صغيرة معاً: فخار، رسم، أو طبخ'],['special','عشاء فاخر بملابس أنيقة كأنه الموعد الأول'],['special','ليلة فندق قصيرة أو منتجع قريب'],['special','رحلة يوم كامل لمدينة أخرى'],['special','جلسة تصوير للثنائي بملابس جميلة'],['special','هدية كبيرة مدروسة مع بطاقة تشرح لماذا اخترتها'],['special','قضاء ليلة تخييم أو نزهة نهرية']];
+  const WEEK = ['اليوم 1: اكتب لشريكك 3 أشياء تحبها فيه وأعطه الورقة','اليوم 2: اجلسا 15 دقيقة بلا هواتف وتحدثا عن يومكما','اليوم 3: افاجئ شريكك بشيء صغير يحبه','اليوم 4: عناق 30 ثانية صامت صباحاً ومساءً','اليوم 5: ساعد شريكك في مهمة دون أن يطلب','اليوم 6: جهّز سهرة بسيطة خاصة (إضاءة، موسيقى، حلويات)','اليوم 7: كل واحد يقول للآخر: أجمل ما حدث بيننا هذا الأسبوع وما أتمناه الأسبوع القادم'];
+  const DICE = { who: ['أنت تخطط', 'شريكك يخطط'], act: ['عشاء','نزهة','فيلم','لعبة','طبخ مشترك','مشوار سيارة','جلسة حديث','تدليك ورقص'], vibe: ['رومانسي 🌹','مرح 😂','هادئ 🕯️','مغامرة 🚀','دلع وراحة 🛋️','مفاجأة 🎁'] };
+  let gmMode = 'hub', gmDate = 'free', gmDice = null, gmWho = null;
+  window.gmGo = function(m) { gmMode = m; gmWho = null; renderScreen(); };
+  window.gmDateDraw = function(f) { gmDate = f; const arr = DATE_IDEAS.filter(d => d[0] === f).map(d => d[1]); state.gmDateIdea = pickFresh('date:' + f, arr); saveState(); renderScreen(); };
+  window.gmRoll = function() { const r = a => a[Math.floor(Math.random() * a.length)]; gmDice = { who: r(DICE.who), act: r(DICE.act), vibe: r(DICE.vibe) }; playSparkleChime(); renderScreen(); };
+  window.kmStart = function(w) { state.kmLive = { who: w, q: pickFresh('km', KM_Q), ans: '', guess: '', t: Date.now() }; saveState(); renderScreen(); };
+  window.kmSave = function(f) {
+    const v = (document.getElementById('kmIn').value || '').trim(); if (!v) { showToast('اكتب أولاً 🌸'); return; }
+    state.kmLive[f] = v; state.kmLive.t = Date.now(); saveState(); renderScreen();
+  };
+  window.kmScore = function(ok) { if (ok) { state.stars = (state.stars || 0) + 2; playSparkleChime(); burstAmbientHearts(12); showToast('+2 نجمة، تعرفون بعض! 💖'); } state.kmLive = null; saveState(); renderScreen(); };
+  window.wkToggle = function(i) {
+    state.challenge = state.challenge || { done: [] }; const d = state.challenge.done;
+    const was = !!d[i]; d[i] = !was;
+    if (d.filter(Boolean).length === 7 && !state.challenge.rewarded) { state.challenge.rewarded = true; state.stars = (state.stars || 0) + 10; burstAmbientHearts(20); showToast('أنجزتما التحدي! +10 نجوم 🏆'); }
+    saveState(); renderScreen();
+  };
+  window.wkReset = function() { state.challenge = { done: [] }; saveState(); renderScreen(); };
+  function renderGames() {
+    const n1 = escapeHtml(state.p1.name), n2 = escapeHtml(state.p2.name);
+    const back = `<button type="button" class="btn btn-soft btn-block" style="margin-top:10px;" onclick="gmGo('hub')">↩️ ركن الألعاب</button>`;
+    if (gmMode === 'km') {
+      const K = state.kmLive; let body;
+      const ansName = K ? (K.who === 'p1' ? n1 : n2) : '', gsName = K ? (K.who === 'p1' ? n2 : n1) : '';
+      if (!K) body = `<p style="text-align:center;margin-bottom:8px;">من يجاوب عن نفسه أولاً؟ والثاني يخمّن إجابته.</p><div class="grid-2"><button type="button" class="btn" onclick="kmStart('p1')">أنا ${n1}</button><button type="button" class="btn" onclick="kmStart('p2')">أنا ${n2}</button></div>`;
+      else if (!K.ans) body = `<div class="card" style="background:#FCE4EC;text-align:center;font-weight:800;">${escapeHtml(K.q)}</div><p style="text-align:center;font-size:0.86rem;">${ansName}: اكتب إجابتك الحقيقية (مخفية عن الطرف الثاني)</p><textarea id="kmIn"></textarea><button type="button" class="btn btn-rose btn-block" onclick="kmSave('ans')">🔒 تأكيد</button>`;
+      else if (!K.guess) body = `<div class="card" style="background:#FCE4EC;text-align:center;font-weight:800;">${escapeHtml(K.q)}</div><p style="text-align:center;font-size:0.86rem;">${gsName}: خمّن إجابة ${ansName}</p><textarea id="kmIn"></textarea><button type="button" class="btn btn-rose btn-block" onclick="kmSave('guess')">🎯 تخمين</button>`;
+      else body = `<div class="card" style="background:#FCE4EC;text-align:center;font-weight:800;">${escapeHtml(K.q)}</div><div class="answers-compare"><div class="answer-bubble"><strong>${ansName} (الحقيقة):</strong><br>${escapeHtml(K.ans)}</div><div class="answer-bubble"><strong>${gsName} (تخمين):</strong><br>${escapeHtml(K.guess)}</div></div><p style="text-align:center;margin:10px 0;">هل التخمين صحيح أو قريب؟</p><div class="grid-2"><button type="button" class="btn btn-rose" onclick="kmScore(true)">✅ نعم +2⭐</button><button type="button" class="btn btn-soft" onclick="kmScore(false)">❌ لا، نكمل</button></div>`;
+      return `<div class="card"><h2 style="text-align:center;">🎯 خمّن إجابتي</h2>${body}${back}</div>`;
+    }
+    if (gmMode === 'dates') {
+      const tabs = [['free','مجاني 🆓'],['cheap','اقتصادي 💵'],['special','مميز ✨']].map(t => `<button type="button" class="tag-pill" style="cursor:pointer;border:none;${gmDate===t[0]?'background:#F8BBD0;':''}" onclick="gmDateDraw('${t[0]}')">${t[1]}</button>`).join(' ');
+      return `<div class="card" style="text-align:center;"><h2>🕯️ أفكار موعد</h2><div style="margin:10px 0;">${tabs}</div>${state.gmDateIdea ? `<div class="card" style="background:#FCE4EC;font-weight:800;">${escapeHtml(state.gmDateIdea)}</div>` : '<p>اختر الميزانية وسيطلع لكما موعد.</p>'}${back}</div>`;
+    }
+    if (gmMode === 'week') {
+      const d = (state.challenge && state.challenge.done) || [];
+      return `<div class="card"><h2 style="text-align:center;">🏆 تحدي 7 أيام للحب</h2><p style="text-align:center;font-size:0.84rem;margin-bottom:8px;">${d.filter(Boolean).length}/7 مكتمل</p>${WEEK.map((t, i) => `<button type="button" class="btn ${d[i] ? 'btn-morpho' : 'btn-soft'} btn-block" style="margin-bottom:6px;text-align:right;" onclick="wkToggle(${i})">${d[i] ? '✅' : '⬜'} ${t}</button>`).join('')}<button type="button" class="btn btn-soft btn-block" onclick="wkReset()">🔄 تحدٍّ جديد</button>${back}</div>`;
+    }
+    if (gmMode === 'dice') {
+      return `<div class="card" style="text-align:center;"><h2>🎲 نرد الأمسية</h2>${gmDice ? `<div class="card" style="background:#FCE4EC;font-weight:800;line-height:2;">${gmDice.who}<br>النشاط: ${gmDice.act}<br>الأجواء: ${gmDice.vibe}</div>` : '<p>ارمِ النرد واتركا الصدفة تختار أمسيتكما.</p>'}<button type="button" class="btn btn-rose btn-block" onclick="gmRoll()">🎲 ارمِ</button>${back}</div>`;
+    }
+    return `<div class="card"><h2 style="text-align:center;">🎮 ركن الألعاب</h2><div class="quick-tools">
+      <div class="tool-tile" onclick="gmGo('km')"><span class="emoji">🎯</span><div class="title">خمّن إجابتي</div><div class="sub">كم تعرفون بعض؟</div></div>
+      <div class="tool-tile" onclick="gmOpenDates()"><span class="emoji">🕯️</span><div class="title">أفكار موعد</div><div class="sub">مجاني، اقتصادي، مميز</div></div>
+      <div class="tool-tile" onclick="gmGo('week')"><span class="emoji">🏆</span><div class="title">تحدي 7 أيام</div><div class="sub">مهمة حب كل يوم</div></div>
+      <div class="tool-tile" onclick="gmGo('dice')"><span class="emoji">🎲</span><div class="title">نرد الأمسية</div><div class="sub">من يخطط وماذا نفعل</div></div></div></div>`;
+  }
+
+  // ==================== ADDED: expose bindings used by inline onclick handlers ====================
+  Object.defineProperty(window, 'state', { get() { return state; }, set(v) { state = v; }, configurable: true });
+  Object.defineProperty(window, 'intimacySession', { get() { return intimacySession; }, configurable: true });
+  window.saveState = saveState; window.renderScreen = renderScreen;
+  if (typeof playSparkleChime === 'function') window.playSparkleChime = playSparkleChime;
+  if (typeof playSession !== 'undefined') window.playSession = playSession;
+  window.setSyncRole = function(r) { state.syncRole = r; saveState(true); renderScreen(); };
+  window.openGames = function() { gmMode = 'hub'; navigate('games'); };
+  window.gmOpenDates = function() { gmMode = 'dates'; gmDateDraw(gmDate); };
+  // ==================== ADDED: no-repeat deck + bigger wheel/truth/dare ====================
+  function pickFresh(key, arr) {
+    state.seen = state.seen || {};
+    let seen = (state.seen[key] || []).filter(x => arr.includes(x));
+    let left = arr.filter(x => !seen.includes(x));
+    if (!left.length) { seen = []; left = arr; }
+    const v = left[Math.floor(Math.random() * left.length)];
+    seen.push(v); state.seen[key] = seen; saveState(); return v;
+  }
+  WHEEL_PRIZES.push('📸 التقطا صورة سيلفي بأغرب تعبير وجه','🎶 اختر أغنية ترقص عليها مع شريكك الآن','🍫 فاجئ شريكك بحلوى أو شيء يحبه اليوم','📝 اكتب 3 أشياء تحبها في شريكك وأعطه الورقة','🚶 مشوار مسائي قصير مع مسك اليد','🧘 5 دقائق تنفس وصمت معاً بلا كلام','🍳 حضّرا وجبة بسيطة معاً الليلة','👂 شريكك يتكلم 3 دقائق وأنت تسمع بدون مقاطعة','💬 قل لشريكك: أكثر موقف أفتخر فيك به','🎁 اصنعا هدية صغيرة بخط اليد لبعض','🛋️ اختر فيلماً أو مسلسلاً وشاهداه معاً بلا هواتف','💆 تدليك خفيف لليدين لمدة 3 دقائق','🌅 خطّطا لرحلة صغيرة قريبة هذا الشهر','🙏 اشكر شريكك على شيء لم تشكره عليه من قبل','😂 احكيا أطرف موقف حدث بيننا','🤝 تبادلا اعتذاراً صغيراً عن شيء مضى وسامحا','🌟 اطلب من شريكك أن يقول لك أمنية لك هذا الأسبوع','🍵 جلسة شاي أو قهوة هادئة على الشرفة أو السطح');
+  TRUTHS.push('ما الصفة فيّ التي أحببتها منذ أول لقاء؟','ما الشيء الذي تتمنى أن أفهمه عنك دون أن تشرحه؟','متى شعرت بالفخر بي أكثر من أي وقت؟','ما أجمل ذكرى لنا تحب أن نكررها؟','ما العادة عندي التي تحبها ولم تخبرني بها؟','ما الشيء الذي تخاف أن يتغير بيننا؟','ما أكثر كلمة أحبّ أن أسمعها منك؟','ما الهدية التي تتمنى أن أفاجئك بها؟','متى شعرت أني الأقرب إليك في حياتك؟','ما الشيء الذي تتمنى لو فعلناه منذ البداية؟');
+  DARES.push('قل لشريكك 3 كلمات إطراء صادقة بدون أي تردد','ارقص مع شريكك لمدة دقيقة بدون موسيقى','اكتب رسالة قصيرة وأرسلها لشريكك الآن وهو بجانبك','قلّد صوت شريكك أو طريقته بالكلام بلطف','احتضن شريكك 20 ثانية بصمت','ارسم قلباً على يد شريكك وقل له سبب واحد تحبه','غنّ له مقطعاً من أغنية تذكّرك به','اعمل لشريكك مشروباً يحبه الآن','قبّل جبين شريكك وقل «أنا ممتن لك»','أعطِ شريكك مجاملة عن شيء لم تذكره منذ مدة');
   // ==================== WIRE STATIC TOP & FLOATING BUTTONS ====================
   document.getElementById('brandHomeBtn').addEventListener('click', goHome);
   document.getElementById('topSyncChip').addEventListener('click', () => navigate('syncCenter'));
